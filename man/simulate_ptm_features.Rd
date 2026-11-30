@@ -28,7 +28,8 @@ simulate_ptm_features(
   outlier_frac = 0,
   outlier_size = c(1.5, 3),
   rate_B_factor = 1,
-  site_sd_factor = 1
+  site_sd_factor = 1,
+  class_by_protein = FALSE
 )
 }
 \arguments{
@@ -64,7 +65,10 @@ analysis of the unit-coefficient assumption.}
 
 \item{site_clustering}{0 (default) assigns sites to proteins uniformly at random; a value
 \code{a > 0} draws protein weights from \code{Gamma(a)}, so that sites cluster on fewer proteins
-(\code{a = 0.15} gives a median of about three sites per site-carrying protein).}
+(\code{a = 0.15} gives a median of about three sites per site-carrying protein). A vector of
+\code{n_proteins} non-negative weights assigns the sites with these probabilities instead; when
+the vector holds integers that sum to \code{n_sites}, they are used as the exact numbers of sites
+of the proteins (e.g. the numbers of sites per protein of a real dataset).}
 
 \item{rho_condition}{optional \code{c(rho_A, rho_B)}: a within-sample correlation specific to
 each condition (overrides \code{rho}).}
@@ -87,6 +91,10 @@ times \code{U(outlier_size)} (applied to all peptidoforms of the site in that sa
 \item{site_sd_factor}{multiplies the SD of the site's biological sample effects, keeping their
 correlation \code{rho} with the protein's (1: same SD as the protein; in real data the residual
 variance of a site is typically several times that of its protein, see the vignette).}
+
+\item{class_by_protein}{\code{FALSE} (default) draws the class of each site independently; \code{TRUE}
+gives all the sites of a protein the same class (null, protein-driven, usage-driven or
+compensated), so that true usage changes are concentrated on a subset of proteins.}
 }
 \value{
 list with \code{protein_features}, \code{ptm_features} (log2 matrices, features x

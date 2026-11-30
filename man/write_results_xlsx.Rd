@@ -10,7 +10,8 @@ write_results_xlsx(
   path,
   extra = list(),
   blocking = "auto",
-  methods_text = NULL
+  methods_text = NULL,
+  pi0_method = NULL
 )
 }
 \arguments{
@@ -26,6 +27,8 @@ write_results_xlsx(
 
 \item{methods_text}{Materials & Methods text written to the README sheet (default:
 \code{\link[=methods_paragraph]{methods_paragraph()}}; the interface passes the text as edited by the user).}
+
+\item{pi0_method}{the p-value adjustment used, for the Methods paragraph (see \code{\link[=methods_paragraph]{methods_paragraph()}}).}
 }
 \description{
 One sheet per table plus a \code{README} sheet with sheet descriptions and the Methods
