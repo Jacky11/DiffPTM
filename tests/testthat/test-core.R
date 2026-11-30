@@ -41,7 +41,7 @@ test_that("ID matching finds parents, averages shared, and drops unmatched", {
   x <- simulate_experiment()
   x$ptm$meta$protein_ids[1] <- "P1;P2"      # shared
   x$ptm$meta$protein_ids[2] <- "ZZZ"        # unmatched
-  y <- match_ptm_to_protein(x, "id", shared = "mean")
+  expect_warning(y <- match_ptm_to_protein(x, "id", shared = "mean"), "several quantified proteins")
   expect_equal(nrow(y$ptm$intensity), 30)                       # unmatched kept by default
   expect_true(all(is.na(y$ptm$protein_intensity[2, ])))
   expect_equal(nrow(match_ptm_to_protein(x, "id", drop_unmatched = TRUE)$ptm$intensity), 29)
