@@ -30,8 +30,9 @@ change the results).}
 \item{min_features}{minimal number of features observed in every sample of two groups.}
 }
 \value{
-a list with \code{table} (one row per assay and compared pair of groups), \code{recommendation} (\code{"global_median"}
-or \code{"median"}), \code{case} (1, 2 or 3, see above) and \code{message} (plain-language explanation).
+a list with \code{table} (one row per assay and compared pair of groups), \code{suggestion} (\code{"global_median"}
+or \code{"median"}; also returned as \code{recommendation}, its name in earlier versions), \code{case} (1, 2 or 3, see above)
+and \code{message} (plain-language explanation).
 }
 \description{
 Run on filtered, \emph{not yet normalised} data. For each assay and each pair of groups that the
@@ -49,7 +50,7 @@ every feature, hence the bulk (\code{bulk_lfc} close to \code{median_lfc}); a ch
 features moves the median but leaves the bulk in place.
 }
 
-The recommendation, made on the PTM assay, is:
+The suggestion, made on the PTM assay, is:
 \enumerate{
 \item no shift (not significant, or smaller than \code{min_shift} log2): \strong{global} centering (both
 choices give nearly the same results);
@@ -64,8 +65,13 @@ whether the bulk of the proteome of the same samples moved in the same direction
 half as much, which points to loading.
 }
 
-The p-values are adjusted over the pairs of each assay (Holm). This is a diagnostic: the choice
-remains the user's, and it is reported in the Methods paragraph. The rule was evaluated in
+The p-values are adjusted over the pairs of each assay (Holm), and a shift counts when one pair
+at least is significant and larger than \code{min_shift}. This is a diagnostic suggestion, not a
+validated decision procedure: the choice remains the user's, is best made before looking at the
+results, and is reported in the Methods paragraph. A shift of the whole PTM distribution cannot
+be attributed to loading or to biology without independent controls (equal input, spiked
+standards, reference sites). When a shift is found, \code{\link[=centring_sensitivity]{centring_sensitivity()}} gives the usage
+results with the other centering. The rule was evaluated in
 simulations with technical shifts, loading differences and biological changes of a subset or of
 all sites (see the DiffPTM article, Supplementary Note 3).
 }

@@ -62,11 +62,16 @@ within-sample differences (\code{limma::squeezeVar});
 per group and the site and protein variances are similar enough for pooling
 (\code{abs(log_var_ratio_median) <= max_log_var_ratio} and \code{log_sd_ratio_sd <= max_log_sd_ratio_sd}),
 in which case \code{"random"} (consensus) gains degrees of freedom at little risk.
+\item \code{note}: when \code{"random"} is recommended but \code{log_sd_ratio_sd} is within 0.1 of its threshold, a reminder
+to keep the per-site model as the primary analysis (the spread is estimated with error).
 }
 
 The thresholds come from the simulations of the DiffPTM benchmark: the consensus model was
 calibrated when the variance ratio was homogeneous over sites (estimated spread 0.01-0.12)
 and anti-conservative when it varied as in the real datasets (spread 0.4-0.75; real data 0.54-0.99).
+With site variances 1-3 times the protein's, the two models agreed when the variances were homogeneous
+over sites; with a moderate heterogeneity (estimated spread 0.35-0.40), the consensus model was
+anti-conservative from a ratio of about 2. The spread threshold, not the ratio threshold, decides.
 }
 \examples{
 sim <- simulate_ptm_features(n_rep = 3, n_proteins = 300, n_sites = 200, seed = 1)

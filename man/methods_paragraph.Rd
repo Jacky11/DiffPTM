@@ -4,7 +4,13 @@
 \alias{methods_paragraph}
 \title{Materials & Methods paragraph generated from the processing log}
 \usage{
-methods_paragraph(x, methods = "limma", blocking = "auto", references = TRUE)
+methods_paragraph(
+  x,
+  methods = "limma",
+  blocking = "auto",
+  references = TRUE,
+  pi0_method = NULL
+)
 }
 \arguments{
 \item{x}{a \code{ptm_experiment}.}
@@ -15,8 +21,16 @@ methods_paragraph(x, methods = "limma", blocking = "auto", references = TRUE)
 model, by default; \code{"random"} for the consensus single model; \code{"none"} for the unpaired one).}
 
 \item{references}{append the full references cited in the paragraph.}
+
+\item{pi0_method}{the p-value adjustment that was used (\code{"bh"} or a \code{cp4p} estimator of the
+proportion of true null hypotheses, see \code{\link[=adjust_pvalues]{adjust_pvalues()}}); \code{NULL} (default) assumes the
+package default, i.e. the adaptive procedure when \code{cp4p} is installed.}
 }
 \description{
 Every function that changes the data appends one sentence to \code{x$log}; this function
 assembles them with package versions so the text always matches what was run.
+}
+\details{
+The paragraph is a draft: check it and complete it with the sample preparation, the
+acquisition and the search parameters, which DiffPTM does not know.
 }

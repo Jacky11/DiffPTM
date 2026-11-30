@@ -9,7 +9,7 @@ match_ptm_to_protein(
   method = c("id", "sequence", "hybrid"),
   fasta = NULL,
   strip_isoforms = TRUE,
-  shared = c("mean", "first", "drop"),
+  shared = c("exclude", "mean", "first", "drop"),
   drop_unmatched = FALSE
 )
 }
@@ -22,7 +22,8 @@ match_ptm_to_protein(
 
 \item{strip_isoforms}{remove \code{-n} suffixes from accessions before matching.}
 
-\item{shared}{handling of PTM features matched to several protein rows.}
+\item{shared}{handling of PTM features matched to several protein rows: \code{"exclude"}
+(default; no usage test), \code{"mean"}, \code{"first"} or \code{"drop"} (see Details).}
 
 \item{drop_unmatched}{remove PTM features without parent protein (default keeps them:
 they still get DPA results, and \code{NA} for DPU).}
@@ -43,9 +44,14 @@ strategy recommended by Wolski et al. (submitted to Methods Mol Biol, §1.6) bec
 in protein inference between the PTM and total-proteome searches.
 }
 
-When a PTM feature maps to several quantified protein rows, the parent-protein
-intensity is the per-sample mean of their log2 intensities (\code{shared = "mean"}), the
-first row (\code{"first"}) or the feature is dropped (\code{"drop"}).
+When a PTM feature maps to several quantified protein rows, the protein that carries the
+site is ambiguous. By default (\code{shared = "exclude"}) such a feature keeps its abundance
+(DPA) test but gets no parent protein, hence no usage (DPU) test. Alternatively, the
+parent-protein intensity is the per-sample mean of their log2 intensities (\code{"mean"}; a
+warning gives the number of features concerned, because the mean may not represent the
+isoform that carries the site), the first row (\code{"first"}), or the feature is removed from
+both analyses (\code{"drop"}). The number of matched protein rows is stored in
+\code{x$ptm$meta$n_matched_protein}.
 
 The result is stored in \code{x$ptm$meta$matched_protein} (feature_id(s) of the proteome
 rows, separated by \verb{;}) and \code{x$ptm$protein_intensity}, a matrix aligned on the PTM

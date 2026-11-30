@@ -40,4 +40,8 @@ centred on all available values and reported in the log.
 \item \code{"combat"}: \code{sva::ComBat} with the \code{factor} column (batch) of the annotation.
 \item \code{"none"}.
 }
+
+With \code{"global_median"} or \code{"median"}, the per-sample offsets that turn the chosen centering
+into the other one are kept in \code{x$centring}, so that \code{\link[=centring_sensitivity]{centring_sensitivity()}} can repeat the
+usage analysis with the other centering without reprocessing the data.
 }

@@ -6,6 +6,8 @@
 \alias{DiffPTM-package}
 \title{DiffPTM: Differential Abundance and Usage Analysis of Post-Translational Modifications}
 \description{
+\if{html}{\figure{logo.png}{options: style='float: right' alt='logo' width='120'}}
+
 Quality control, normalisation, imputation and differential analysis of PTM-enriched (phospho, ubiquitin, acetyl, ...) and total-proteome quantitative proteomics data. Separates changes in PTM abundance from changes in PTM usage (i.e. corrected for the parent protein) with three interchangeable statistical methods (limma single model, MSstatsPTM, msqrob2PTM) run on one common data model, and provides a Shiny interface with reproducible reports.
 }
 \seealso{
