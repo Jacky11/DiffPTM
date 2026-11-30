@@ -41,10 +41,11 @@ mod_process_ui <- function(id) {
              "modified peptide but not the site position (DIA-NN precursor matrix, FragPipe modified peptides): the FASTA locates the ",
              "modified residue in the protein. MaxQuant site tables and site reports of the other software do not need it."),
         shiny::radioButtons(ns("shared"), "Site matching several quantified proteins",
-                            c("Average of these proteins" = "mean", "First protein" = "first", "Exclude from the usage test" = "drop")),
-        help("A site on a peptide shared by several proteins (or isoforms) can match several protein groups of the proteome. ",
-             shiny::strong("Average"), " (default) corrects with the mean of their abundances; ", shiny::strong("First"),
-             " uses the first (leading) protein; ", shiny::strong("Exclude"), " keeps such sites for the abundance test (DPA) only."),
+                            c("Exclude from the usage test (default)" = "exclude", "Average of these proteins" = "mean", "First protein" = "first")),
+        help("A site on a peptide shared by several proteins (or isoforms) can match several protein groups of the proteome, and it is then unknown which one carries the site. ",
+             shiny::strong("Exclude"), " (default) keeps such sites for the abundance test (DPA) only; ", shiny::strong("Average"),
+             " corrects with the mean of their abundances, which may not represent the isoform that carries the site; ", shiny::strong("First"),
+             " uses the first (leading) protein. The number of sites concerned is shown after processing."),
         shiny::checkboxInput(ns("sites"), "Collapse peptidoforms to sites (sum of the peptidoforms of a site)", FALSE),
         help("For peptide-level tables: the peptidoforms (charge states, missed cleavages, other modifications) of the same site are summed ",
              "into one feature per site. Leave unticked for site tables (MaxQuant, Spectronaut site reports), which already have one row per site.")
@@ -121,12 +122,13 @@ mod_process_server <- function(id, annotated) {
     output$norm_diag <- shiny::renderUI({
       d <- diag(); shiny::req(d)
       lab <- c(global_median = "global median centering", median = "per-condition median centering")
-      shiny::div(class = if (d$recommendation == "median") "alert alert-warning" else "alert alert-info", style = "padding: 8px 10px; font-size: 0.9em;",
+      shiny::div(class = if (isTRUE(d$case %in% c(2L, 3L))) "alert alert-warning" else "alert alert-info", style = "padding: 8px 10px; font-size: 0.9em;",
         shiny::strong("What your data say: "), d$message,
-        if (!identical(input$norm, d$recommendation))
-          shiny::div(style = "margin-top: 6px;", shiny::actionButton(session$ns("use_rec"), paste("Use", lab[[d$recommendation]]), class = "btn-sm")))
+        shiny::div(style = "margin-top: 4px;", shiny::em("A descriptive suggestion, not a validated choice: keep the centering of your analysis plan as the primary analysis; when a shift is found, the usage calls with the other centering are reported as a sensitivity analysis.")),
+        if (!identical(input$norm, d$suggestion))
+          shiny::div(style = "margin-top: 6px;", shiny::actionButton(session$ns("use_rec"), paste("Use", lab[[d$suggestion]]), class = "btn-sm")))
     })
-    shiny::observeEvent(input$use_rec, { d <- diag(); shiny::req(d); shiny::updateRadioButtons(session, "norm", selected = d$recommendation) })
+    shiny::observeEvent(input$use_rec, { d <- diag(); shiny::req(d); shiny::updateRadioButtons(session, "norm", selected = d$suggestion) })
     x <- shiny::eventReactive(input$run, {
       x <- annotated(); shiny::req(x)
       shiny::withProgress(message = "Processing", {
@@ -139,15 +141,20 @@ mod_process_server <- function(id, annotated) {
           x <- filter_min_observed(x, min_n = input$min_n, min_pct = input$min_pct)
           shiny::incProgress(0.2, "Normalisation")
           d <- tryCatch(suppressWarnings(normalisation_diagnostics(x)), error = function(e) NULL)
-          if (!is.null(d) && !is.na(d$case)) x <- add_log(x, sprintf("Normalisation diagnostics (DiffPTM normalisation_diagnostics()) recommended %s (case %d: %s).",
-            c(global_median = "global median centering", median = "per-condition median centering")[[d$recommendation]], d$case,
+          if (!is.null(d) && !is.na(d$case)) x <- add_log(x, sprintf("Normalisation diagnostics (DiffPTM normalisation_diagnostics()) suggested %s (case %d: %s).",
+            c(global_median = "global median centering", median = "per-condition median centering")[[d$suggestion]], d$case,
             c("no shift of the PTM assay between conditions", "shift of a subset of sites, the bulk unchanged", "shift of the whole PTM distribution")[d$case]))
           x <- normalise(x, method = input$norm)
+          if (!is.null(d) && !is.null(x$centring)) x$centring$diagnostic_case <- d$case
           shiny::incProgress(0.2, "Imputation")
           x <- impute(x, method = input$impute)
           shiny::incProgress(0.2, "Matching")
           if (input$sites) x <- collapse_to_sites(x)
-          x <- match_ptm_to_protein(x, method = input$match, fasta = input$fasta$datapath, shared = input$shared)
+          x <- withCallingHandlers(match_ptm_to_protein(x, method = input$match, fasta = input$fasta$datapath, shared = input$shared),
+                                   warning = function(w) { shiny::showNotification(conditionMessage(w), type = "warning", duration = NULL); invokeRestart("muffleWarning") })
+          n_multi <- sum(x$ptm$meta$n_matched_protein > 1, na.rm = TRUE)
+          if (n_multi > 0 && input$shared == "exclude")
+            shiny::showNotification(sprintf("%d site(s) match several quantified proteins: they are tested for abundance (DPA) but not for usage (DPU).", n_multi), type = "message", duration = 15)
           if (!is.null(input$fasta)) {
             mt <- input$fasta_meta
             mod <- if (!is.null(mt) && identical(mt$name, input$fasta$name)) as.POSIXct(mt$modified / 1000, origin = "1970-01-01") else NA

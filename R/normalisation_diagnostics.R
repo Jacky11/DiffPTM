@@ -12,7 +12,7 @@
 #'   every feature, hence the bulk (`bulk_lfc` close to `median_lfc`); a change of a subset of
 #'   features moves the median but leaves the bulk in place.
 #'
-#' The recommendation, made on the PTM assay, is:
+#' The suggestion, made on the PTM assay, is:
 #'
 #' 1. no shift (not significant, or smaller than `min_shift` log2): **global** centering (both
 #'    choices give nearly the same results);
@@ -26,8 +26,13 @@
 #'    whether the bulk of the proteome of the same samples moved in the same direction by at least
 #'    half as much, which points to loading.
 #'
-#' The p-values are adjusted over the pairs of each assay (Holm). This is a diagnostic: the choice
-#' remains the user's, and it is reported in the Methods paragraph. The rule was evaluated in
+#' The p-values are adjusted over the pairs of each assay (Holm), and a shift counts when one pair
+#' at least is significant and larger than `min_shift`. This is a diagnostic suggestion, not a
+#' validated decision procedure: the choice remains the user's, is best made before looking at the
+#' results, and is reported in the Methods paragraph. A shift of the whole PTM distribution cannot
+#' be attributed to loading or to biology without independent controls (equal input, spiked
+#' standards, reference sites). When a shift is found, [centring_sensitivity()] gives the usage
+#' results with the other centering. The rule was evaluated in
 #' simulations with technical shifts, loading differences and biological changes of a subset or of
 #' all sites (see the DiffPTM article, Supplementary Note 3).
 #' @param x a `ptm_experiment`, filtered but not normalised.
@@ -39,8 +44,9 @@
 #' @param min_shift minimal shift (log2) between conditions considered (smaller shifts barely
 #'   change the results).
 #' @param min_features minimal number of features observed in every sample of two groups.
-#' @return a list with `table` (one row per assay and compared pair of groups), `recommendation` (`"global_median"`
-#'   or `"median"`), `case` (1, 2 or 3, see above) and `message` (plain-language explanation).
+#' @return a list with `table` (one row per assay and compared pair of groups), `suggestion` (`"global_median"`
+#'   or `"median"`; also returned as `recommendation`, its name in earlier versions), `case` (1, 2 or 3, see above)
+#'   and `message` (plain-language explanation).
 #' @examples
 #' sim <- simulate_ptm_features(n_rep = 3, n_proteins = 300, n_sites = 250, seed = 1)
 #' x <- sim_to_experiment(sim)
@@ -75,7 +81,7 @@ normalisation_diagnostics <- function(x, contrasts = NULL, alpha = 0.05, bulk_ra
     }
   }
   tab <- do.call(rbind, rows)
-  if (is.null(tab)) return(list(table = NULL, recommendation = "global_median", case = NA_integer_,
+  if (is.null(tab)) return(list(table = NULL, suggestion = "global_median", recommendation = "global_median", case = NA_integer_,
                                 message = "Fewer than two groups: global median centering."))
   tab$shift_p_adj <- stats::ave(tab$shift_p, tab$assay, FUN = function(p) stats::p.adjust(p, "holm"))
   tab$significant <- !is.na(tab$shift_p_adj) & tab$shift_p_adj < alpha & abs(tab$shift) >= min_shift
@@ -90,7 +96,7 @@ normalisation_diagnostics <- function(x, contrasts = NULL, alpha = 0.05, bulk_ra
                    f2(pt$shift[which.max(abs(pt$shift))]), pt$shift_p_adj[which.max(abs(pt$shift))], min_shift)
   } else if (!any(sig$bulk_moved)) {
     case <- 2L; rec <- "median"
-    msg <- sprintf("The PTM assay is shifted between conditions (%s), but the bulk of the sites did not move (mode of the fold changes %s): the shift comes from a subset of sites, which global centering would spread to every site. Per-condition median centering is recommended.",
+    msg <- sprintf("The PTM assay is shifted between conditions (%s), but the bulk of the sites did not move (mode of the fold changes %s): the shift comes from a subset of sites, which global centering would spread to every site. Suggested: per-condition median centering.",
                    paste(sprintf("%s vs %s: median fold change %s, p = %.2g", sig$group, sig$reference, f2(sig$median_lfc), sig$shift_p_adj), collapse = "; "),
                    paste(f2(sig$bulk_lfc), collapse = ", "))
   } else {
@@ -105,7 +111,9 @@ normalisation_diagnostics <- function(x, contrasts = NULL, alpha = 0.05, bulk_ra
                   if (all(shared)) "The proteome of the same samples is shifted in the same direction, which points to a loading difference. "
                   else if (any(shared)) sprintf("The proteome of the same samples is shifted in the same direction for %s (pointing to a loading difference), not for %s. ", pairs(shared), pairs(!shared))
                   else "The proteome is not shifted in the same way: a difference of enrichment efficiency or a genuine global change of the modification. ",
-                  "The data cannot tell a technical shift from a global biological change: global median centering is recommended, unless loading and enrichment were controlled independently (spiked standards, reference sites), in which case per-condition centering keeps a global change.")
+                  "The data cannot tell a technical shift from a global biological change. Suggested: global median centering, unless loading and enrichment were controlled independently (spiked standards, reference sites), in which case per-condition centering keeps a global change.")
   }
-  list(table = tab, recommendation = rec, case = case, message = msg)
+  # the centering is chosen on the data that are then tested: say so whenever a shift is found
+  if (case %in% 2:3) msg <- paste(msg, "A centering chosen from the data that are then tested makes the FDR conditional on that choice: decide the centering before the analysis whenever the design allows, and report the results with the other centering as a sensitivity analysis (centring_sensitivity(); done automatically in the interface).")
+  list(table = tab, suggestion = rec, recommendation = rec, case = case, message = msg)
 }

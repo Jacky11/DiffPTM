@@ -12,9 +12,14 @@
 #'   strategy recommended by Wolski et al. (submitted to Methods Mol Biol, §1.6) because it bypasses differences
 #'   in protein inference between the PTM and total-proteome searches.
 #'
-#' When a PTM feature maps to several quantified protein rows, the parent-protein
-#' intensity is the per-sample mean of their log2 intensities (`shared = "mean"`), the
-#' first row (`"first"`) or the feature is dropped (`"drop"`).
+#' When a PTM feature maps to several quantified protein rows, the protein that carries the
+#' site is ambiguous. By default (`shared = "exclude"`) such a feature keeps its abundance
+#' (DPA) test but gets no parent protein, hence no usage (DPU) test. Alternatively, the
+#' parent-protein intensity is the per-sample mean of their log2 intensities (`"mean"`; a
+#' warning gives the number of features concerned, because the mean may not represent the
+#' isoform that carries the site), the first row (`"first"`), or the feature is removed from
+#' both analyses (`"drop"`). The number of matched protein rows is stored in
+#' `x$ptm$meta$n_matched_protein`.
 #'
 #' The result is stored in `x$ptm$meta$matched_protein` (feature_id(s) of the proteome
 #' rows, separated by `;`) and `x$ptm$protein_intensity`, a matrix aligned on the PTM
@@ -25,12 +30,13 @@
 #' @param method `"id"`, `"sequence"` or `"hybrid"`.
 #' @param fasta path to a FASTA file (required for `"sequence"` / `"hybrid"`).
 #' @param strip_isoforms remove `-n` suffixes from accessions before matching.
-#' @param shared handling of PTM features matched to several protein rows.
+#' @param shared handling of PTM features matched to several protein rows: `"exclude"`
+#'   (default; no usage test), `"mean"`, `"first"` or `"drop"` (see Details).
 #' @param drop_unmatched remove PTM features without parent protein (default keeps them:
 #'   they still get DPA results, and `NA` for DPU).
 #' @export
 match_ptm_to_protein <- function(x, method = c("id", "sequence", "hybrid"), fasta = NULL,
-                                 strip_isoforms = TRUE, shared = c("mean", "first", "drop"),
+                                 strip_isoforms = TRUE, shared = c("exclude", "mean", "first", "drop"),
                                  drop_unmatched = FALSE) {
   method <- match.arg(method); shared <- match.arg(shared)
   if (is.null(x$ptm) || is.null(x$protein)) stop("Both assays are required for matching")
@@ -60,7 +66,11 @@ match_ptm_to_protein <- function(x, method = c("id", "sequence", "hybrid"), fast
     hybrid = mapply(function(s, i) if (length(s)) s else i, rows_by_seq, rows_by_id, SIMPLIFY = FALSE)
   )
   n_match <- lengths(rows)
+  n_multi <- sum(n_match > 1)
   if (shared == "first") rows <- lapply(rows, function(r) r[seq_len(min(1, length(r)))])
+  if (shared == "exclude") rows[n_match > 1] <- list(integer(0))       # kept for DPA, no parent protein for DPU
+  if (shared == "mean" && n_multi > 0)
+    warning(sprintf("%d PTM feature(s) match several quantified proteins: their protein value is the mean of these proteins, which may not be the isoform that carries the site. Use shared = \"exclude\" to leave them out of the usage test.", n_multi), call. = FALSE)
   keep <- if (shared == "drop") n_match <= 1 else rep(TRUE, length(n_match))
   if (drop_unmatched) keep <- keep & n_match >= 1
 
@@ -83,9 +93,10 @@ match_ptm_to_protein <- function(x, method = c("id", "sequence", "hybrid"), fast
     dimnames(x$ptm$protein_n_features) <- dimnames(mp)
   }
   x$ptm <- subset_assay(x$ptm, keep)
-  add_log(x, sprintf("Matched PTM features to parent proteins by %s (%s); %d/%d features matched, shared peptides: %s%s.",
+  add_log(x, sprintf("Matched PTM features to parent proteins by %s (%s); %d/%d features matched, %d of them to several quantified proteins (%s)%s.",
                      method, if (strip_isoforms) "isoform suffixes ignored" else "exact accessions",
-                     sum(n_match >= 1), length(n_match), shared,
+                     sum(n_match >= 1), length(n_match), n_multi,
+                     c(exclude = "excluded from the usage test", mean = "protein values averaged", first = "first protein used", drop = "removed")[[shared]],
                      if (drop_unmatched) "; unmatched features removed" else ""))
 }
 

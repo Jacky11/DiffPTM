@@ -35,10 +35,15 @@
 #'   per group and the site and protein variances are similar enough for pooling
 #'   (`abs(log_var_ratio_median) <= max_log_var_ratio` and `log_sd_ratio_sd <= max_log_sd_ratio_sd`),
 #'   in which case `"random"` (consensus) gains degrees of freedom at little risk.
+#' * `note`: when `"random"` is recommended but `log_sd_ratio_sd` is within 0.1 of its threshold, a reminder
+#'   to keep the per-site model as the primary analysis (the spread is estimated with error).
 #'
 #' The thresholds come from the simulations of the DiffPTM benchmark: the consensus model was
 #' calibrated when the variance ratio was homogeneous over sites (estimated spread 0.01-0.12)
 #' and anti-conservative when it varied as in the real datasets (spread 0.4-0.75; real data 0.54-0.99).
+#' With site variances 1-3 times the protein's, the two models agreed when the variances were homogeneous
+#' over sites; with a moderate heterogeneity (estimated spread 0.35-0.40), the consensus model was
+#' anti-conservative from a ratio of about 2. The spread threshold, not the ratio threshold, decides.
 #'
 #' @param x a `ptm_experiment` after [match_ptm_to_protein()].
 #' @param min_pairs minimal number of complete pairs for the per-site correlation.
@@ -76,10 +81,13 @@ dpu_diagnostics <- function(x, min_pairs = 6, max_log_var_ratio = log(3), max_lo
   reps <- stats::median(per_grp[keep, , drop = FALSE])
   sd_ratio <- sqrt(max(excess, 0)) / 2
   rec <- if (reps < 3 && abs(stats::median(lr)) <= max_log_var_ratio && sd_ratio <= max_log_sd_ratio_sd) "random" else "fixed"
+  # the spread is estimated with error: near its threshold, the consensus model is a sensitivity analysis only
+  note <- if (rec == "random" && sd_ratio > max_log_sd_ratio_sd - 0.1)
+    "spread of the variance ratio close to its threshold: keep the per-site model as primary and the consensus model as a sensitivity analysis" else ""
   data.frame(sites = sum(k2), replicates_per_group = reps,
              rho_obs_median = stats::median(rr), rho_obs_q25 = unname(stats::quantile(rr, 0.25)), rho_obs_q75 = unname(stats::quantile(rr, 0.75)), rho_obs_pooled = rho_pool,
              log_var_ratio_median = stats::median(lr), log_var_ratio_excess = excess, log_sd_ratio_sd = sd_ratio, prior_df_per_site = d0,
-             recommended = rec, stringsAsFactors = FALSE)
+             recommended = rec, note = note, stringsAsFactors = FALSE)
 }
 
 # Expected variance over sites of log(s_S^2 / s_P^2) when the variance ratio is the same for every site:

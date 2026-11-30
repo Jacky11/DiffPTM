@@ -19,9 +19,13 @@ mod_stats_ui <- function(id) {
                               "Consensus correlation, random sample effect (complete pairs)" = "random", "None (unpaired)" = "none"), inline = FALSE)
       ),
       shiny::column(4,
-        shiny::selectInput(ns("pi0"), "pi0 estimator for FDR (cp4p)", c("pounds", "abh", "st.spline", "st.boot", "langaas", "histo", "jiang", "slim", "bh")),
+        shiny::selectInput(ns("pi0"), "Multiple-testing adjustment", c("Benjamini-Hochberg (default)" = "bh", "Adaptive BH, pi0 by Pounds (cp4p)" = "pounds", "Adaptive BH, pi0: abh (cp4p)" = "abh",
+                                                                  "Adaptive BH, pi0: st.spline (cp4p)" = "st.spline", "Adaptive BH, pi0: st.boot (cp4p)" = "st.boot", "Adaptive BH, pi0: langaas (cp4p)" = "langaas",
+                                                                  "Adaptive BH, pi0: histo (cp4p)" = "histo", "Adaptive BH, pi0: jiang (cp4p)" = "jiang", "Adaptive BH, pi0: slim (cp4p)" = "slim")),
         shiny::numericInput(ns("fdr"), "FDR threshold", 0.05, 0, 1, 0.01),
         shiny::numericInput(ns("fc"), "Minimal fold change (linear; 1 = no fold-change filter)", 1, 1, step = 0.1),
+        shiny::numericInput(ns("beta_range"), "Protein-coefficient sensitivity check: departure from 1 (%)", 20, 1, 100, step = 5),
+        shiny::p(class = "step-help", "Usage assumes that a site follows its protein one to one. After the fit, the usage calls are refitted with the protein term scaled by 1 - x % and 1 + x %. 20 % is the departure seen in one spike-in experiment, not a general value: set it from control data of your protocol when you have them."),
         shiny::actionButton(ns("run"), "Run", class = "btn-primary", icon = shiny::icon("play")),
         shiny::uiOutput(ns("status"))
       ),
@@ -58,18 +62,55 @@ mod_stats_server <- function(id, processed) {
                         error = function(e) { shiny::showNotification(conditionMessage(e), type = "error", duration = NULL); NULL })
       })
       shiny::req(res)
-      out(list(x = x, res = res, contrasts = contrasts(), fdr = input$fdr, min_log2fc = log2(input$fc), methods = sel, blocking = input$blocking))
+      # the normalisation diagnostic found a shift of the PTM assay: usage calls of the single model with the other centering
+      cs <- if (isTRUE(x$centring$diagnostic_case %in% 2:3) && "limma" %in% sel && "ptm_DPU" %in% input$analyses)
+        tryCatch(suppressWarnings(centring_sensitivity(x, contrasts(), fdr = input$fdr, pi0_method = input$pi0, blocking = input$blocking)), error = function(e) NULL)
+      # sensitivity of the usage calls to the unit protein coefficient (0.8 and 1.2), always run with the default model
+      bc <- if ("limma" %in% sel && "ptm_DPU" %in% input$analyses)
+        tryCatch(suppressWarnings(usage_beta_check(x, contrasts(), beta = 1 + c(-1, 1) * (input$beta_range %||% 20) / 100, fdr = input$fdr, pi0_method = input$pi0, blocking = input$blocking)), error = function(e) NULL)
+      out(list(x = x, res = res, contrasts = contrasts(), fdr = input$fdr, min_log2fc = log2(input$fc), methods = sel, blocking = input$blocking,
+               pi0 = input$pi0, centring = cs, beta = bc, beta_range = input$beta_range %||% 20))
     })
     output$status <- shiny::renderUI({
       s <- out(); shiny::req(s)
       r <- s$res; r$sig <- !is.na(r$adj_pvalue) & r$adj_pvalue < s$fdr & abs(r$log2FC) >= s$min_log2fc
       tab <- stats::aggregate(sig ~ analysis + method, r, sum)
       lab <- c(protein_DPA = "proteins (DPA)", ptm_DPA = "PTM features (DPA)", ptm_DPU = "PTM features, usage (DPU)")
+      us <- tryCatch(usage_summary(s$x, r, s$contrasts, s$fdr)$counts, error = function(e) NULL)
+      note <- NULL
+      if (!is.null(us) && nrow(us)) {
+        u <- us[us$method == us$method[1], , drop = FALSE]
+        if (!all(is.na(u$tested_single_mixture)) && sum(u$tested_single_mixture) > 0)
+          note <- c(note, sprintf("Usage calls (%s): %d on sites replicated across TMT mixtures (reported first; %d when the adjustment is recomputed over these sites) and %d on sites quantified in a single mixture (%d of %d tests). Single-mixture calls have no replication of the mixture: treat them as exploratory and report them separately (Excel sheets usage_counts and usage_site_flags).",
+                                  u$method[1], sum(u$significant_replicated_mixtures), sum(u$significant_replicated_readjusted), sum(u$significant_single_mixture),
+                                  sum(u$tested_single_mixture), sum(u$sites_tested)))
+        if (sum(u$significant_large_protein_change) > 0)
+          note <- c(note, sprintf("%d of %d usage calls (%s) are on sites whose protein changes more than two-fold: they depend most on the assumption that a site follows its protein one to one (flagged in the Excel sheet usage_site_flags; see usage_beta_check()).",
+                                  sum(u$significant_large_protein_change), sum(u$sites_significant), u$method[1]))
+        n_min <- min(table(groups_of(s$x, "ptm")))
+        if (n_min < 3)
+          note <- c(note, sprintf("Two samples in a condition: a usage test can be computed, but the variance of a site then rests on very few values and power is low unless site and protein are strongly correlated. Three or more biological replicates per condition are recommended; treat these results as exploratory. Technical replicates of one sample are not biological replicates: average them before the analysis.")) else
+        if (sum(u$significant_few_pairs) > 0)
+          note <- c(note, sprintf("%d of %d usage calls (%s) rest on fewer than three complete site-protein pairs in a condition (column few_pairs of the Excel sheet usage_site_flags).",
+                                  sum(u$significant_few_pairs), sum(u$sites_significant), u$method[1]))
+        pa <- tryCatch(suppressWarnings(pairing_advice(s$x)), error = function(e) NULL)   # effective correlation and pairing threshold
+        if (!is.null(pa) && !is.na(pa$pairing)) note <- c(note, pa$advice)
+        if (sum(u$sites_significant) > 0)
+          note <- c(note, sprintf("The FDR applies to sites, not to proteins or pathways: the %d significant sites (%s) are carried by %d proteins, and %d proteins are significant in the protein-level test (Excel sheet usage_per_protein, column protein_adj_pvalue).",
+                                  sum(u$sites_significant), u$method[1], sum(u$proteins_with_significant_site), sum(u$proteins_significant)))
+      }
+      if (!is.null(s$beta) && sum(s$beta$called) > 0)
+        note <- c(note, sprintf("Protein coefficient: usage assumes that, without a usage change, a site follows its protein one to one. %d of the %d usage calls of the single model remain significant when the protein term is scaled by %s and by %s (Excel sheet beta_sensitivity, column robust_to_beta); the others depend on this assumption. Report this check with the calls.",
+                                sum(s$beta$robust_to_beta), sum(s$beta$called), 1 - s$beta_range / 100, 1 + s$beta_range / 100))
+      if (!is.null(s$centring)) { cs <- s$centring$summary
+        note <- c(note, sprintf("Normalisation: the PTM assay was shifted between conditions before centering, and the data cannot say whether this is technical or biological. With %s instead of %s, %d of the %d usage calls of the single model remain significant (%d calls with the other centering; Excel sheets centring_sensitivity and centring_sites). Report the calls common to both centerings as independent of this choice.",
+                                cs$other_centring[1], cs$centring[1], sum(cs$significant_both), sum(cs$significant), sum(cs$significant_other))) }
       shiny::div(class = "alert alert-success", style = "padding: 8px 12px; margin-top: 10px;",
         shiny::icon("circle-check"), shiny::strong(" Analysis done. "),
         sprintf("Significant at FDR %s, all contrasts: ", s$fdr),
         shiny::tags$ul(style = "margin-bottom: 4px;", lapply(seq_len(nrow(tab)), function(i)
           shiny::tags$li(sprintf("%s, %s: %d", tab$method[i], lab[[tab$analysis[i]]], tab$sig[i])))),
+        if (length(note)) shiny::tags$ul(style = "margin-bottom: 4px; color: #8a5a00;", lapply(note, shiny::tags$li)),
         shiny::strong("See 5. Results."))
     })
     out

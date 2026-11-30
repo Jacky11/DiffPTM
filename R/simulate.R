@@ -76,7 +76,10 @@ add_missing_imp4p <- function(M, rate = 0.2, pi_mcar = 0.2, para = 3) {
 #' @param seed random seed.
 #' @param site_clustering 0 (default) assigns sites to proteins uniformly at random; a value
 #'   `a > 0` draws protein weights from `Gamma(a)`, so that sites cluster on fewer proteins
-#'   (`a = 0.15` gives a median of about three sites per site-carrying protein).
+#'   (`a = 0.15` gives a median of about three sites per site-carrying protein). A vector of
+#'   `n_proteins` non-negative weights assigns the sites with these probabilities instead; when
+#'   the vector holds integers that sum to `n_sites`, they are used as the exact numbers of sites
+#'   of the proteins (e.g. the numbers of sites per protein of a real dataset).
 #' @param rho_condition optional `c(rho_A, rho_B)`: a within-sample correlation specific to
 #'   each condition (overrides `rho`).
 #' @param sd_heterogeneity SD of a log-normal factor multiplying the sample-effect SD of each
@@ -84,6 +87,9 @@ add_missing_imp4p <- function(M, rate = 0.2, pi_mcar = 0.2, para = 3) {
 #' @param site_sd_factor multiplies the SD of the site's biological sample effects, keeping their
 #'   correlation `rho` with the protein's (1: same SD as the protein; in real data the residual
 #'   variance of a site is typically several times that of its protein, see the vignette).
+#' @param class_by_protein `FALSE` (default) draws the class of each site independently; `TRUE`
+#'   gives all the sites of a protein the same class (null, protein-driven, usage-driven or
+#'   compensated), so that true usage changes are concentrated on a subset of proteins.
 #' @param batch_sd `c(protein, ptm)`: SD of feature-specific effects of two processing batches
 #'   balanced within each condition and not given to the models (0: none).
 #' @param loading_sd SD of a per-sample offset of the PTM assay only (enrichment efficiency),
@@ -102,7 +108,7 @@ simulate_ptm_features <- function(n_proteins = 2000, n_sites = 1500, n_rep = 3, 
                                   rate = c(0.1, 0.2), pi_mcar = 0.2, para = 3, seed = 1, beta = 1,
                                   site_clustering = 0, rho_condition = NULL, sd_heterogeneity = 0, batch_sd = c(0, 0),
                                   loading_sd = 0, outlier_frac = 0, outlier_size = c(1.5, 3), rate_B_factor = 1,
-                                  site_sd_factor = 1) {
+                                  site_sd_factor = 1, class_by_protein = FALSE) {
   force(rho); force(beta); force(rho_condition)   # evaluate arguments before seeding (lazy evaluation)
   # every option below draws random numbers only when it is switched on, so that the default
   # simulation is unchanged
@@ -117,11 +123,18 @@ simulate_ptm_features <- function(n_proteins = 2000, n_sites = 1500, n_rep = 3, 
   prot_ids <- sprintf("PROT%04d", seq_len(n_proteins))
 
   # site classes and protein effects
-  parent <- if (site_clustering > 0) sample(n_proteins, n_sites, replace = TRUE, prob = stats::rgamma(n_proteins, shape = site_clustering)) else
+  parent <- if (length(site_clustering) == n_proteins && n_proteins > 1) {
+      if (sum(site_clustering) == n_sites && all(site_clustering == round(site_clustering))) sample(rep(seq_len(n_proteins), site_clustering))   # exact numbers of sites
+      else sample(n_proteins, n_sites, replace = TRUE, prob = site_clustering)
+    } else
+    if (site_clustering > 0) sample(n_proteins, n_sites, replace = TRUE, prob = stats::rgamma(n_proteins, shape = site_clustering)) else
     sample(n_proteins, n_sites, replace = TRUE)
   k <- round(frac * n_sites)
-  cls <- sample(c(rep("protein_driven", k[["protein_driven"]]), rep("usage_driven", k[["usage_driven"]]),
-                  rep("compensated", k[["compensated"]]), rep("null", n_sites - sum(k))))
+  cls <- if (class_by_protein) {                 # all the sites of a protein share their class: true changes concentrated on proteins
+      up <- unique(parent)
+      sample(c("protein_driven", "usage_driven", "compensated", "null"), length(up), replace = TRUE, prob = c(frac[c("protein_driven", "usage_driven", "compensated")], 1 - sum(frac)))[match(parent, up)]
+    } else sample(c(rep("protein_driven", k[["protein_driven"]]), rep("usage_driven", k[["usage_driven"]]),
+                    rep("compensated", k[["compensated"]]), rep("null", n_sites - sum(k))))
   prot_changed <- logical(n_proteins)
   prot_changed[parent[cls %in% c("protein_driven", "compensated")]] <- TRUE
   free <- setdiff(seq_len(n_proteins), parent)
@@ -196,7 +209,7 @@ simulate_ptm_features <- function(n_proteins = 2000, n_sites = 1500, n_rep = 3, 
                   sd_rb = sd_rb, sd_r = sd_r, seed = seed, beta = beta, site_clustering = site_clustering,
                   rho_condition = rho_condition, sd_heterogeneity = sd_heterogeneity, batch_sd = batch_sd,
                   loading_sd = loading_sd, outlier_frac = outlier_frac, rate_B_factor = rate_B_factor,
-                  site_sd_factor = site_sd_factor))
+                  site_sd_factor = site_sd_factor, class_by_protein = class_by_protein))
 }
 
 #' Summarise features to proteins or sites by Tukey median polish

@@ -11,7 +11,8 @@ mod_download_ui <- function(id) {
     shiny::downloadButton(ns("pdf"), "PDF figures"),
     shiny::downloadButton(ns("rds"), "Session (.rds, reload in R with readRDS)"),
     shiny::h4("Materials & Methods"),
-    shiny::p(class = "step-help", "Written from what was run. You can edit it here before downloading the Excel workbook (the edited text is the one exported)."),
+    shiny::p(class = "step-help", shiny::strong("A draft, not a finished Methods section. "), "It is written from what was run in DiffPTM: check it, and complete it with the sample preparation, ",
+             "the acquisition and the search parameters. You can edit it here before downloading the Excel workbook (the edited text is the one exported)."),
     shiny::uiOutput(ns("mm_ui")),
     shiny::actionButton(ns("mm_reset"), "Restore the generated text", icon = shiny::icon("rotate-left"))
   )
@@ -19,7 +20,7 @@ mod_download_ui <- function(id) {
 
 mod_download_server <- function(id, stats) {
   shiny::moduleServer(id, function(input, output, session) {
-    generated <- shiny::reactive({ s <- stats(); shiny::req(s); methods_paragraph(s$x, s$methods, if (is.null(s$blocking)) "auto" else s$blocking) })
+    generated <- shiny::reactive({ s <- stats(); shiny::req(s); methods_paragraph(s$x, s$methods, if (is.null(s$blocking)) "auto" else s$blocking, pi0_method = s$pi0) })
     reset <- shiny::reactiveVal(0)
     shiny::observeEvent(input$mm_reset, reset(reset() + 1))
     output$mm_ui <- shiny::renderUI({ reset()
@@ -78,6 +79,10 @@ mod_download_server <- function(id, stats) {
       with_progress("Writing the Excel workbook", {
         extra <- if (length(s$methods) > 1) list(method_comparison = compare_methods(s$res, s$fdr, s$min_log2fc)$wide) else list()
         extra$detection_discordance <- detection_discordance(s$x)
+        us <- tryCatch(usage_summary(s$x, s$res, s$contrasts, s$fdr), error = function(e) NULL)   # flags on usage calls, per-protein summary
+        if (!is.null(us) && nrow(us$sites)) { extra$usage_counts <- us$counts; extra$usage_per_protein <- us$proteins; extra$usage_site_flags <- us$sites }
+        if (!is.null(s$centring)) { extra$centring_sensitivity <- s$centring$summary; extra$centring_sites <- s$centring$sites }
+        if (!is.null(s$beta)) extra$beta_sensitivity <- s$beta                                      # usage calls with a protein coefficient of 0.8 and 1.2   # usage calls with the other centering
         write_results_xlsx(s$x, s$res, f, extra, if (is.null(s$blocking)) "auto" else s$blocking, methods_text = mm()) }) })
     output$pptx <- shiny::downloadHandler("DiffPTM_figures.pptx", function(f) { s <- stats(); shiny::req(s)
       with_progress("Building the PowerPoint figures", write_results_pptx(figures(s), f)) })

@@ -8,13 +8,19 @@
 #' @param blocking the `blocking` option of the usage analysis (`"auto"`, the per-site paired
 #'   model, by default; `"random"` for the consensus single model; `"none"` for the unpaired one).
 #' @param references append the full references cited in the paragraph.
+#' @param pi0_method the p-value adjustment that was used (`"bh"` or a `cp4p` estimator of the
+#'   proportion of true null hypotheses, see [adjust_pvalues()]); `NULL` (default) assumes the
+#'   package default, i.e. the adaptive procedure when `cp4p` is installed.
+#' @details The paragraph is a draft: check it and complete it with the sample preparation, the
+#'   acquisition and the search parameters, which DiffPTM does not know.
 #' @export
-methods_paragraph <- function(x, methods = "limma", blocking = "auto", references = TRUE) {
+methods_paragraph <- function(x, methods = "limma", blocking = "auto", references = TRUE, pi0_method = NULL) {
   ver <- function(p) tryCatch(as.character(utils::packageVersion(p)), error = function(e) "n/a")
   cites <- c(limma = sprintf("limma v%s (Ritchie et al., 2015)", ver("limma")),
              msstatsptm = sprintf("MSstatsPTM v%s (Kohler et al., 2023)", ver("MSstatsPTM")),
              msqrob2ptm = sprintf("msqrob2PTM v%s (Demeulemeester et al., 2024)", ver("msqrob2")))
-  imputed <- any(grepl("imp4p", x$log)); cp <- requireNamespace("cp4p", quietly = TRUE)
+  imputed <- any(grepl("imp4p", x$log))
+  cp <- requireNamespace("cp4p", quietly = TRUE) && !identical(pi0_method, "bh")
   txt <- paste0(
     input_files_sentence(x),
     "Data were processed with DiffPTM v", ver("DiffPTM"), " (R ", R.version$major, ".", R.version$minor,
@@ -29,9 +35,12 @@ methods_paragraph <- function(x, methods = "limma", blocking = "auto", reference
         random = "; the sample was included as a random effect with a consensus within-sample correlation (limma::duplicateCorrelation; consensus single model), and only samples in which both the site and its protein were quantified entered the usage model (complete pairs)",
         none = "; without a sample term (unpaired single model)",
         "; the sample was included as a fixed effect (per-site paired single model), so that each site's usage test is the paired analysis of its within-sample site-minus-protein differences") else "",
-      "; differential usage was tested as the component x condition interaction with moderated t-statistics (robust empirical Bayes).") else "",
+      "; differential usage was tested as the component x condition interaction with moderated t-statistics (robust empirical Bayes). Usage is the site log2 fold change minus the protein log2 fold change on the normalised scales (a unit-slope protein correction): a proxy for a change in relative occupancy, not a measure of stoichiometry.") else "",
     if (imputed) paste0(" Missing values were imputed with imp4p v", ver("imp4p"), " (Giai Gianetto et al., 2020).") else "",
-    if (cp) paste0(" P-values were adjusted with a pi0-aware FDR (cp4p v", ver("cp4p"), ", Giai Gianetto et al., 2016).") else " P-values were adjusted with the Benjamini-Hochberg procedure.")
+    if (cp) paste0(" P-values were adjusted with an adaptive Benjamini-Hochberg procedure, the proportion of true null hypotheses being estimated with the ",
+                   if (is.null(pi0_method)) "pounds" else pi0_method, " method (cp4p v", ver("cp4p"), ", Giai Gianetto et al., 2016).")
+    else " P-values were adjusted with the Benjamini-Hochberg procedure.",
+    " The false discovery rate applies to the sites of each contrast, not to the proteins or pathways that carry them.")
   if (!references) return(txt)
   refs <- c(
     paste0("Giai Gianetto Q, Salhi Z. DiffPTM: differential abundance and usage analysis of post-translational modifications. ",
@@ -57,12 +66,13 @@ methods_paragraph <- function(x, methods = "limma", blocking = "auto", reference
 #' @param path output `.xlsx`.
 #' @param extra named list of additional data.frames (e.g. `compare_methods()$wide`).
 #' @param blocking the pairing option of the usage analysis, for the Methods paragraph (see [methods_paragraph()]).
+#' @param pi0_method the p-value adjustment used, for the Methods paragraph (see [methods_paragraph()]).
 #' @param methods_text Materials & Methods text written to the README sheet (default:
 #'   [methods_paragraph()]; the interface passes the text as edited by the user).
 #' @details Every column of every sheet is explained in the `column_descriptions` sheet, and in
 #'   a comment on its header cell in the result sheets.
 #' @export
-write_results_xlsx <- function(x, res, path, extra = list(), blocking = "auto", methods_text = NULL) {
+write_results_xlsx <- function(x, res, path, extra = list(), blocking = "auto", methods_text = NULL, pi0_method = NULL) {
   wb <- openxlsx::createWorkbook()
   desc <- list(); coldesc <- list()
   add <- function(name, df, description, samples = NULL, comments = FALSE) {
@@ -120,14 +130,28 @@ write_results_xlsx <- function(x, res, path, extra = list(), blocking = "auto", 
         comments = TRUE)
   }
   known <- c(detection_discordance = "PTM features detected in samples where their protein was not (and the reverse), on the detection pattern before imputation",
-             method_comparison = "Significant calls and log2FC of every method side by side, per feature, analysis and contrast")
+             method_comparison = "Significant calls and log2FC of every method side by side, per feature, analysis and contrast",
+             usage_counts = "Usage (DPU) calls per contrast and method: sites tested and significant, proteins carrying them, calls on sites whose protein changes more than two-fold (they depend most on the unit protein coefficient) and, with several TMT mixtures, sites quantified in a single mixture",
+             usage_per_protein = "Usage (DPU) calls summarised per protein. The FDR of the usage sheets applies to sites, not to proteins: for statements about proteins use protein_adj_pvalue (Simes combination of the site p-values, adjusted over proteins); the count of proteins with a significant site does not control an error rate",
+             centring_sensitivity = "Sensitivity of the usage (DPU) calls of the single model to the centering: calls per contrast with the centering used, with the other centering, and with both (written when the normalisation diagnostic found a shift of the PTM assay between conditions)",
+             centring_sites = "Usage (DPU) estimate and adjusted p-value of every tested site under the two centerings",
+             beta_sensitivity = "Sensitivity of the usage (DPU) calls of the single model to the unit protein coefficient: for every tested site, whether it is called with the protein term scaled by 1 - x and 1 + x (x set in the Statistics step, 20 % by default; usage_beta_check()); robust_to_beta = called in all three fits. A sensitivity analysis, not an estimate or a test of the coefficient",
+             usage_site_flags = "Flags on every usage (DPU) test: protein change of the site, complete site-protein pairs per group, number of TMT mixtures; report single-mixture sites separately and confirm calls with a large protein change")
   for (nm in names(extra)) add(nm, extra[[nm]], if (nm %in% names(known)) known[[nm]] else paste("Additional table:", nm), comments = TRUE)
   cdf <- do.call(rbind, coldesc)
   openxlsx::addWorksheet(wb, "column_descriptions")
   openxlsx::writeDataTable(wb, "column_descriptions", cdf)
   openxlsx::setColWidths(wb, "column_descriptions", cols = 1:3, widths = c(28, 34, 120))
-  if (is.null(methods_text)) methods_text <- methods_paragraph(x, unique(res$method), blocking)
+  if (is.null(methods_text)) methods_text <- methods_paragraph(x, unique(res$method), blocking, pi0_method = pi0_method)
   readme <- rbind(data.frame(sheet = "README", description = "Sheet descriptions and Materials & Methods"),
+                  data.frame(sheet = "How to read the usage (DPU) results", description = paste(
+                    "Unit of inference: the site. The adjusted p-values control the false discovery rate over the sites of one contrast and one method;",
+                    "they say nothing about the error rate of statements on proteins, pathways, kinases or motifs built from the significant sites",
+                    "(sites of one protein are not independent). For proteins, use protein_adj_pvalue in the sheet usage_per_protein.",
+                    "A usage change is the site change minus the protein change on the normalised scales (unit-slope protein correction):",
+                    "it depends on the normalisation of the two assays and on the assumption that a site follows its protein one to one, neither of which",
+                    "two conditions can verify; it is not a stoichiometry. Flags to report with the calls (sheet usage_site_flags): single TMT mixture,",
+                    "fewer than three complete pairs in a group, protein change above two-fold.")),
                   do.call(rbind, desc),
                   data.frame(sheet = "column_descriptions", description = "Meaning of every column of every sheet (also shown as a comment on the column headers of the result sheets)"),
                   data.frame(sheet = "Methods", description = methods_text))
@@ -204,11 +228,11 @@ describe_columns <- function(cols, samples = NULL) {
     "^localization_prob$" = "Localization probability of the site, from the software (1 = certain)",
     "^multiplicity$" = "Number of modifications on the measured peptide (MaxQuant ___1, ___2, ___3)",
     "^matched_protein$" = "feature_id of the proteome protein group(s) matched to this PTM feature; their abundance is used for the usage (DPU) correction",
-    "^n_matched_protein$" = "Number of proteome protein groups matched to this PTM feature (0 = no usage test possible)",
+    "^n_matched_protein$" = "Number of proteome protein groups matched to this PTM feature (0 = no usage test possible; more than 1 = ambiguous parent protein: no usage test by default, or the mean of these proteins if that option was chosen)",
     "^n_peptidoforms$" = "Number of peptidoforms summed into this site",
     "^multisite_key$" = "Key grouping the peptidoforms that carry the same set of sites",
     "^(Reverse|Potential\\.contaminant|Only\\.identified\\.by\\.site)$" = "Flag of the input table (TRUE = flagged by the software)",
-    "^analysis$" = "protein_DPA = differential protein abundance; ptm_DPA = differential PTM abundance (site intensity); ptm_DPU = differential PTM usage (site corrected for its protein)",
+    "^analysis$" = "protein_DPA = differential protein abundance; ptm_DPA = differential PTM abundance (site intensity); ptm_DPU = differential PTM usage (site corrected for its protein with a unit slope on the normalised scales; a proxy for relative occupancy, not a stoichiometry)",
     "^contrast$" = "Comparison: first group minus second group (B_vs_A = B minus A)",
     "^group$" = "Group (condition, and second factor if any)",
     "^n_samples$" = "Number of samples of the group",
@@ -217,6 +241,45 @@ describe_columns <- function(cols, samples = NULL) {
     "^n_both$" = "Samples of the group where both are observed",
     "^flag$" = "concordant; ptm_without_protein (the modification is seen where its protein is not: no usage test possible); protein_without_ptm; no_parent_protein (no matching protein in the proteome table)",
     "^n_methods_significant$" = "Number of methods calling the feature significant",
+    "^method$" = "Statistical method (limma = DiffPTM single model)",
+    "^usage_log2FC$" = "Usage (DPU) log2 fold change: site change minus protein change (unit-slope correction)",
+    "^adj_pvalue$" = "Adjusted p-value (false discovery rate) of the usage test",
+    "^significant$" = "TRUE if the adjusted p-value is below the chosen FDR",
+    "^protein_log2FC$" = "log2 fold change of the matched protein: difference between the two groups of its mean log2 intensity over the samples in which both the site and the protein are quantified, i.e. the samples of the paired usage test (not the protein-level test; per protein: median over its sites)",
+    "^large_protein_change$" = "TRUE if the protein changes more than two-fold (a reporting threshold, not a validated cut-off): the usage call then depends most on the assumption that a site follows its protein one to one (see usage_beta_check())",
+    "^n_pairs_group1$" = "Samples of the first group of the contrast in which both the site and its protein are quantified (complete pairs)",
+    "^n_pairs_group2$" = "Samples of the second group of the contrast in which both the site and its protein are quantified (complete pairs)",
+    "^n_mixtures$" = "Number of TMT mixtures in which the site has complete pairs for this contrast (empty without mixtures)",
+    "^few_pairs$" = "TRUE if a group of the contrast has fewer than three complete site-protein pairs: the variance of the site rests on very few values (two samples per condition: every test)",
+    "^simes_pvalue$" = "Protein-level screening test: Simes combination of the usage p-values of the sites of this protein (null hypothesis: no site of the protein changes in usage)",
+    "^protein_adj_pvalue$" = "simes_pvalue adjusted over the proteins of the contrast (Benjamini-Hochberg): use it for statements about proteins; relies on positive dependence between the sites of a protein",
+    "^significant_few_pairs$" = "Significant sites tested with fewer than three complete pairs in a group",
+    "^proteins_tested$" = "Proteins with at least one site tested for usage",
+    "^proteins_significant$" = "Proteins significant in the protein-level screening test (protein_adj_pvalue below the FDR)",
+    "^centring$" = "Centering used for the analysis",
+    "^other_centring$" = "The other centering, used for the sensitivity analysis",
+    "^usage_shift$" = "Median difference of the usage log2 fold changes between the two centerings (other minus chosen): the amount by which the centering moves every usage estimate of the contrast",
+    "^significant_other$" = "Significant with the other centering",
+    "^significant_both$" = "Significant with both centerings: calls that do not depend on the centering",
+    "^usage_log2FC_other$" = "Usage log2 fold change with the other centering",
+    "^adj_pvalue_other$" = "Adjusted p-value of the usage test with the other centering",
+    "^robust_to_centring$" = "TRUE if the usage call is significant with both centerings",
+    "^single_mixture$" = "TRUE if the site has complete pairs in a single TMT mixture: tested without replication of the mixture; report separately from the sites replicated across mixtures",
+    "^n_sites_tested$" = "Sites of this protein tested for usage",
+    "^n_sites_significant$" = "Sites of this protein with a significant usage change",
+    "^n_usage_up$" = "Significant sites of this protein whose usage increases",
+    "^n_usage_down$" = "Significant sites of this protein whose usage decreases",
+    "^min_adj_pvalue$" = "Smallest adjusted p-value among the sites of this protein",
+    "^significant_sites$" = "Labels of the significant sites of this protein",
+    "^sites_tested$" = "Sites tested for usage in this contrast",
+    "^sites_significant$" = "Sites with a significant usage change",
+    "^proteins_with_significant_site$" = "Proteins carrying at least one significant site",
+    "^significant_large_protein_change$" = "Significant sites whose protein changes more than two-fold",
+    "^tested_replicated_mixtures$" = "Tested sites with complete pairs in at least two TMT mixtures",
+    "^significant_replicated_mixtures$" = "Significant sites with complete pairs in at least two TMT mixtures: reported first in a multi-mixture experiment",
+    "^significant_replicated_readjusted$" = "Significant sites among those replicated across mixtures when the Benjamini-Hochberg adjustment is recomputed over these sites only",
+    "^tested_single_mixture$" = "Tested sites with complete pairs in a single TMT mixture",
+    "^significant_single_mixture$" = "Significant sites with complete pairs in a single TMT mixture: exploratory, no replication of the mixture",
     "^protein_mean_log2_" = "Mean log2 intensity, in this group, of the protein matched to the PTM feature (observed values)",
     "^mean_log2_" = "Mean log2 intensity of the feature in this group (processed values, observed samples only)")
   out <- character(length(cols))
@@ -229,7 +292,7 @@ describe_columns <- function(cols, samples = NULL) {
     if (length(m)) {
       per <- if (substr(v, nchar(m[2]) + 1, nchar(m[2]) + 1) == ".") sprintf("contrast %s", m[3]) else sprintf("method %s", m[3])
       out[i] <- switch(m[2],
-        log2FC = sprintf("log2 fold change, %s: first minus second group of the contrast; for usage (DPU), change of the site intensity relative to its protein (site minus protein)", per),
+        log2FC = sprintf("log2 fold change, %s: first minus second group of the contrast; for usage (DPU), change of the site intensity relative to its protein (site minus protein, unit-slope correction; sites of the same protein are not independent findings)", per),
         se = sprintf("Standard error of the log2 fold change, %s", per),
         df = sprintf("Degrees of freedom of the test, %s (limma: residual plus prior degrees of freedom)", per),
         ci_lo = sprintf("Lower bound of the 95 %% confidence interval of the log2 fold change, %s", per),

@@ -20,6 +20,10 @@
 #' * `"combat"`: `sva::ComBat` with the `factor` column (batch) of the annotation.
 #' * `"none"`.
 #'
+#' With `"global_median"` or `"median"`, the per-sample offsets that turn the chosen centering
+#' into the other one are kept in `x$centring`, so that [centring_sensitivity()] can repeat the
+#' usage analysis with the other centering without reprocessing the data.
+#'
 #' @param x a `ptm_experiment`.
 #' @param assay `"protein"`, `"ptm"` or both.
 #' @param method see above.
@@ -30,6 +34,7 @@ normalise <- function(x, assay = c("protein", "ptm"), method = c("global_median"
     if (is.null(x[[a]]) || method == "none") next
     M <- x[[a]]$intensity
     g <- groups_of(x, a)
+    M0 <- M
     if (method == "median") {
       out <- median_norm_by_group(M, g)
       M <- out$intensity
@@ -46,6 +51,13 @@ normalise <- function(x, assay = c("protein", "ptm"), method = c("global_median"
       mod <- stats::model.matrix(~ factor(ann$condition))
       M <- sva::ComBat(dat = M, batch = factor(ann$factor), mod = mod)
       x <- add_log(x, sprintf("%s: ComBat batch correction using `%s` as batch.", a, "factor"))
+    }
+    if (method %in% c("global_median", "median")) {
+      # the other centering differs from the chosen one by one offset per sample
+      other <- if (method == "median") { med <- apply(M0, 2, stats::median, na.rm = TRUE); sweep(M0, 2, med - mean(med)) } else median_norm_by_group(M0, g)$intensity
+      if (is.null(x$centring)) x$centring <- list()
+      x$centring[[a]] <- list(method = method, other = setdiff(c("global_median", "median"), method),
+                              other_offset = stats::setNames(colMeans(other - M, na.rm = TRUE), colnames(M)))
     }
     x[[a]]$intensity <- M
   }
