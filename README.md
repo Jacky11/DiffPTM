@@ -1,6 +1,7 @@
-# DiffPTM
+# DiffPTM <img src="man/figures/logo.png" align="right" height="139" alt="DiffPTM logo" />
 
 <!-- badges: start -->
+[![R-CMD-check](https://github.com/Jacky11/DiffPTM/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/Jacky11/DiffPTM/actions/workflows/R-CMD-check.yaml)
 [![License: GPL-3](https://img.shields.io/badge/license-GPL--3-blue.svg)](LICENSE.md)
 <!-- badges: end -->
 
@@ -85,10 +86,13 @@ x <- new_ptm_experiment(prot, ptm, annotation = list(protein = ann, ptm = ann)) 
   match_ptm_to_protein("id")
 
 dpu_diagnostics(x)                      # which pairing do the data support?
+pairing_advice(x)$advice                # effective correlation; does pairing gain power here?
 ctr <- make_contrasts(x)
 res <- run_methods(x, ctr, methods = "limma")
 head(res[res$analysis == "ptm_DPU", ])  # usage = site minus protein
 usage_beta_check(x, ctr)                # calls sensitive to the unit protein coefficient
+usage_summary(x, res, ctr)$counts       # flags on the calls; protein-level test in $proteins
+centring_sensitivity(x, ctr)$summary    # calls that remain with the other centering
 write_results_xlsx(x, res, "results.xlsx")
 cat(methods_paragraph(x, "limma"))
 ```
@@ -99,6 +103,11 @@ To compare the three model forms (requires MSstatsPTM and msqrob2):
 res3 <- run_methods(x, ctr, methods = c("limma", "msstatsptm", "msqrob2ptm"))
 compare_methods(res3, fdr = 0.05, min_log2fc = 0)
 ```
+
+The results of the external packages depend on their versions. In particular, the robust fits of
+msqrob2PTM changed with msqrob2 1.22.0 (Bioconductor 3.24): in our simulations they were conservative
+with msqrob2 1.22.0 and slightly liberal with msqrob2 1.10.0. Record the versions with your results
+(`sessionInfo()`; the Methods paragraph written by DiffPTM states them).
 
 One vignette per input software shows the import of real exports
 (`browseVignettes("DiffPTM")` after installing with vignettes); small example exports of each
@@ -115,10 +124,30 @@ software are in `inst/extdata/formats/`.
   (`method = "global_median"`), which assumes that the bulk of the features does not change
   between conditions. Per-condition centring (`method = "median"`) keeps a global shift between
   conditions and assumes instead that all conditions were loaded and enriched equally.
-  `normalisation_diagnostics(x)`, run before `normalise()`, says which one the data support.
+  `normalisation_diagnostics(x)`, run before `normalise()`, suggests one; it is a diagnostic, not a
+  validated decision, and a shift of the whole enriched fraction cannot be attributed to loading or
+  to biology without independent controls. Choose the centring before the analysis when you can;
+  `centring_sensitivity()` gives the usage calls with the other centring (the interface runs it
+  whenever the diagnostic finds a shift).
 * **Missing values.** Tests use the observed values; imputation is optional.
 * **Unit protein coefficient.** Every usage test assumes that, without a usage change, a site
   follows its protein one to one; `usage_beta_check()` flags calls that depend on it.
+* **What to report with a usage call.** `usage_summary()` adds to every usage test the protein
+  change, the number of complete site-protein pairs and, for several TMT mixtures, whether the
+  site was quantified in a single mixture; it flags tests that rest on fewer than three complete
+  pairs in a condition. The Excel workbook contains these tables.
+* **Unit of inference.** The FDR applies to sites, not to the proteins, pathways or kinases behind
+  them. For statements about proteins, `usage_summary()$proteins` gives a protein-level test
+  (`protein_adj_pvalue`: Simes combination of the site p-values, adjusted over proteins).
+* **Replicates.** Three or more biological replicates per condition are recommended. With two, a
+  test can be computed but the results are exploratory. Technical replicates of one sample are not
+  biological replicates: average them before the analysis.
+* **Paired.** In the usage test, *paired* means that the site and its protein are measured in the
+  same biological sample (shared sample names). Samples of one subject across conditions are
+  declared in the `subject` column, TMT mixtures in the `mixture` column.
+* **Multiple testing.** Benjamini-Hochberg, or its adaptive versions with an estimate of the
+  proportion of true null hypotheses (cp4p) when that package is installed; the benchmark of the
+  article uses Benjamini-Hochberg (`pi0_method = "bh"`).
 
 ## Repository layout
 
