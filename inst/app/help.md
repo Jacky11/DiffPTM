@@ -20,10 +20,33 @@ processed data:
 | MSstatsPTM | site and protein modelled separately, then the protein fold change is subtracted and the uncertainties added | Kohler et al., MCP 2023 |
 | msqrob2PTM | protein intensity subtracted from the site in each sample, then the differences are modelled (robust regression with variance moderation) | Demeulemeester et al., MCP 2024 |
 
-Estimates of the usage change are the same for the three; their standard errors differ (pairing,
-variance moderation), hence different numbers of significant sites. With few replicates and
-paired samples the single model is the most sensitive; MSstatsPTM is the choice when the PTM
-and proteome samples are not the same.
+On samples that have both a site and a protein value, the three give the same estimate of the
+usage change; their standard errors differ (pairing, variance moderation), hence different
+numbers of significant sites. MSstatsPTM is the choice when the PTM and proteome samples are not
+the same.
+
+**What "paired" means here.** In the usage test, *paired* means that the site and the protein
+are measured in the same biological sample, so that their difference can be taken within each
+sample. It is not the pairing of samples of one subject across conditions (before/after
+treatment of the same patient): declare that in the *subject* column of the design. It is not a
+TMT mixture either: declare mixtures in the *mixture* column.
+
+**What a usage result is, and is not.**
+
+- A usage change is the site change minus the protein change on the normalised scales. It
+  depends on the normalisation of the two tables and on the assumption that a site follows its
+  protein one to one. Two conditions cannot verify either: it is a proxy for a change of
+  relative occupancy, not a stoichiometry.
+- The FDR applies to **sites**. It says nothing about the error rate of statements on proteins,
+  pathways or kinases built from the significant sites. For proteins, use the column
+  `protein_adj_pvalue` of the Excel sheet `usage_per_protein`.
+- **Replicates.** Three or more biological replicates per condition are recommended. With two,
+  a test can be computed but has little power and the results are exploratory. Technical
+  replicates of one sample are not biological replicates: average them before the analysis.
+- **Normalisation.** The message "What your data say" in step 3 is a suggestion, not a
+  validated decision: choose the centering before looking at the results when you can. When a
+  shift of the PTM table between conditions is found, DiffPTM also gives the usage calls with
+  the other centering (Excel sheet `centring_sensitivity`).
 
 ## The six steps
 

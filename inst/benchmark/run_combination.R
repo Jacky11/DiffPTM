@@ -19,7 +19,7 @@ local({
     x <- match_ptm_to_protein(x0, "id")
     res <- list()
     add <- function(label, r) { r$method <- label; res[[label]] <<- r[r$analysis == "ptm_DPU", ] }
-    add("limma", suppressWarnings(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh")))
+    add("limma", suppressWarnings(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", blocking = "random", complete_pairs = FALSE)))   # consensus model on every observed value (the default when this benchmark was first run)
     add("limma_fixed", suppressWarnings(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", blocking = "fixed")))
     add("limma_unpaired", suppressWarnings(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", pair_by_sample = FALSE)))
     if ("msqrob2ptm" %in% available_methods()) add("msqrob2ptm", suppressWarnings(suppressMessages(method_msqrob2ptm(x, ctr, analyses = "ptm_DPU"))))

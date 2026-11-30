@@ -107,11 +107,14 @@ local({
         if (imp != "none" && !requireNamespace("imp4p", quietly = TRUE)) next
         x <- tryCatch(match_ptm_to_protein(impute(x0, method = imp), "id"), error = function(e) NULL)
         if (is.null(x)) next
-        run("limma", imp, method_limma(x, ctr, pi0_method = "bh"))
+        # the single model of this run is the consensus model fitted on every observed value (the package default when
+        # the benchmark was first run); the per-site (default) and complete-pairs consensus models are added by
+        # run_review4_sims.R (part "grid") and scripts/review4_merge_default.R
+        run("limma", imp, method_limma(x, ctr, pi0_method = "bh", blocking = "random", complete_pairs = FALSE))
         if ("msqrob2ptm" %in% have) run("msqrob2ptm", imp, method_msqrob2ptm(x, ctr))
         if (imp == "none") {
           run("limma_unpaired", imp, method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", pair_by_sample = FALSE))
-          run("limma_weighted", imp, method_limma(x, ctr, pi0_method = "bh", weights = TRUE))
+          run("limma_weighted", imp, method_limma(x, ctr, pi0_method = "bh", weights = TRUE, blocking = "random", complete_pairs = FALSE))
           if (!is.null(arms[["limma none"]])) {
             nc <- arms[["limma none"]]; nc <- nc[nc$analysis == "ptm_DPA", ]; nc$analysis <- "ptm_DPU"
             nc$method <- "no_correction"; arms[["no_correction none"]] <- nc

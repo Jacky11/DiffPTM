@@ -1,4 +1,5 @@
-# Benchmark 2: MSstatsPTM ubiquitin spike-in (MassIVE MSV000088971, reanalysis RMSV000000669).
+# Benchmark 2: MSstatsPTM ubiquitin spike-in (MassIVE MSV000088971, doi:10.25345/C55H7BV9K, CC0 1.0;
+# MassIVE.quant reanalysis container RMSV000000669).
 #
 # Inputs (MassIVE.quant exports placed in benchmark/data/, see inst/benchmark/README.md):
 #   summarised PTM intensities      -> table with columns RUN, Protein (site), LogIntensities, originalRUN, GROUP

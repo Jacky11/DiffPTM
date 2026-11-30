@@ -20,7 +20,7 @@ local({
     xc <- x; na <- is.na(S) | is.na(P); xc$ptm$intensity[na] <- NA; xc$ptm$protein_intensity[na] <- NA
     q <- function(e) suppressWarnings(suppressMessages(e))
     res <- list(
-      consensus = q(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", blocking = "random")),
+      consensus = q(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", blocking = "random", complete_pairs = FALSE)),
       consensus_complete = q(method_limma(xc, ctr, analyses = "ptm_DPU", pi0_method = "bh", blocking = "random")),
       per_site = q(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", blocking = "fixed")),
       unpaired = q(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", pair_by_sample = FALSE)))

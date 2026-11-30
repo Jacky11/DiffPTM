@@ -26,7 +26,7 @@ local({
     n_feat <- c(protein = mean(x$protein$n_features, na.rm = TRUE), ptm = mean(x$ptm$n_features, na.rm = TRUE))
     res <- list()
     add <- function(label, r) { r$method <- label; res[[label]] <<- r }
-    add("paired_random", suppressWarnings(method_limma(x, ctr, pi0_method = "bh")))
+    add("paired_random", suppressWarnings(method_limma(x, ctr, pi0_method = "bh", blocking = "random", complete_pairs = FALSE)))   # consensus model on every observed value (the default when this benchmark was first run)
     add("paired_fixed", suppressWarnings(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", blocking = "fixed")))
     add("unpaired", suppressWarnings(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", pair_by_sample = FALSE)))
     nc <- res$paired_random[res$paired_random$analysis == "ptm_DPA", ]; nc$analysis <- "ptm_DPU"; add("no_correction", nc)

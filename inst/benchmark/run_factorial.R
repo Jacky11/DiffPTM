@@ -24,8 +24,8 @@ local({
     arms <- list(
       paired_fixed_moderated    = list(blocking = "fixed",  moderate = TRUE,  pair_by_sample = TRUE),
       paired_fixed_ordinary     = list(blocking = "fixed",  moderate = FALSE, pair_by_sample = TRUE),
-      paired_random_moderated   = list(blocking = "random", moderate = TRUE,  pair_by_sample = TRUE),
-      paired_random_ordinary    = list(blocking = "random", moderate = FALSE, pair_by_sample = TRUE),
+      paired_random_moderated   = list(blocking = "random", moderate = TRUE,  complete_pairs = FALSE,  pair_by_sample = TRUE),   # every observed value, as when this benchmark was first run
+      paired_random_ordinary    = list(blocking = "random", moderate = FALSE, pair_by_sample = TRUE, complete_pairs = FALSE),
       unpaired_moderated        = list(blocking = "auto",   moderate = TRUE,  pair_by_sample = FALSE),
       unpaired_ordinary         = list(blocking = "auto",   moderate = FALSE, pair_by_sample = FALSE))
     res <- list(); times <- list()
