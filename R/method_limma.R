@@ -49,7 +49,11 @@
 #' all-observation consensus fit (default of earlier development versions of DiffPTM) anti-conservative.
 #' `complete_pairs = TRUE` (default) sets unpaired values to `NA` before fitting the consensus
 #' model, so that only samples with both values enter. The per-site paired model ignores
-#' unpaired values by construction.
+#' unpaired values by construction. The same restriction applies to the unpaired model
+#' (`blocking = "none"` or `pair_by_sample = FALSE`), which also pools the site and protein residuals
+#' into one variance: when a site has fewer values than its protein and a larger variance, the pooled
+#' variance understates its uncertainty (in the rat tissues of the DiffPTM article, 6 to 12 % of the
+#' p-values of null comparisons were below 0.05 for such sites, against 3 to 7 % on complete pairs).
 #'
 #' @inheritParams run_methods
 #' @param ... ignored (lets [run_methods()] pass method-specific arguments).
@@ -60,10 +64,10 @@
 #' @param min_obs_per_group minimal observed values per group for a contrast to be
 #'   reported.
 #' @param pair_by_sample see Details.
-#' @param complete_pairs restrict the consensus-correlation DPU fit (`blocking = "random"`) to
+#' @param complete_pairs restrict the DPU fits that pool the site and protein residuals (the consensus model,
+#'   `blocking = "random"`, and the unpaired model, `blocking = "none"` or `pair_by_sample = FALSE`) to
 #'   samples in which both the site and its protein are quantified (default; see Details). `FALSE` gives the
-#'   all-observation consensus fit of earlier development versions of DiffPTM, which was anti-conservative for sites
-#'   with unpaired values.
+#'   all-observation fits, which were anti-conservative for sites with unpaired values.
 #' @param moderate use empirical Bayes variance moderation (`limma::eBayes`; default). With
 #'   `FALSE`, ordinary t-statistics are computed from each feature's own residual variance
 #'   (`limma::lmFit` only, residual degrees of freedom): used in the benchmark to isolate the
@@ -98,9 +102,10 @@ method_limma <- function(x, contrasts, analyses = c("protein_DPA", "ptm_DPA", "p
   if ("ptm_DPU" %in% analyses && !is.null(x$ptm)) {
     if (is.null(x$ptm$protein_intensity)) stop("Run match_ptm_to_protein() before the DPU analysis")
     S_dpu <- x$ptm$intensity; P_dpu <- x$ptm$protein_intensity
-    by_sample <- pair_by_sample && all(is.na(c(x$annotation$ptm$subject, x$annotation$protein$subject))) &&
-      setequal(colnames(S_dpu), colnames(P_dpu)) && blocking == "random"
-    if (complete_pairs && by_sample) {
+    # forms that pool the site and protein residuals into one variance: the consensus model and the unpaired model
+    pooled <- all(is.na(c(x$annotation$ptm$subject, x$annotation$protein$subject))) && setequal(colnames(S_dpu), colnames(P_dpu)) &&
+      ((pair_by_sample && blocking == "random") || !pair_by_sample || blocking == "none")
+    if (complete_pairs && pooled) {
       Pa <- P_dpu[, colnames(S_dpu), drop = FALSE]; unpaired <- is.na(S_dpu) | is.na(Pa)
       S_dpu[unpaired] <- NA; Pa[unpaired] <- NA; P_dpu[, colnames(S_dpu)] <- Pa
     }

@@ -11,7 +11,9 @@
 #' value within its group (and TMT mixture):
 #'
 #' * `rho_obs_median`, `rho_obs_q25`, `rho_obs_q75`: per-site Pearson correlation of the
-#'   site and protein residuals (sites with at least `min_pairs` complete pairs);
+#'   site and protein residuals (sites with at least `min_pairs` complete pairs; when the design
+#'   has fewer samples than `min_pairs`, the pooled correlation is returned as the median and the
+#'   quartiles are `NA`);
 #' * `log_var_ratio_median`: median over sites of `log(s_S^2 / s_P^2)` (natural log; 0 when the
 #'   site and its protein vary alike, about 1.6-2.4 in the phosphoproteomes of the DiffPTM
 #'   benchmark);
@@ -29,6 +31,11 @@
 #'   same for every site; checked in the DiffPTM benchmark, `review5_diagnostic_null.R`);
 #' * `rho_obs_pooled`: correlation of the site and protein residuals pooled over sites;
 #' * `replicates_per_group`: the median number of complete pairs per condition;
+#' * `effective_correlation_median`: the median over sites of the per-site effective correlation
+#'   `2 s_SP / (s_S^2 + s_P^2)` (see [site_protein_correlation()]), the value that [pairing_advice()] compares
+#'   with its threshold;
+#' * `residual_df`: the median residual degrees of freedom of the per-site paired model (complete
+#'   pairs minus the numbers of conditions and of additional TMT mixtures), used by [pairing_advice()];
 #' * `prior_df_per_site`: the prior degrees of freedom `d0` of the moderated variances of the
 #'   within-sample differences (`limma::squeezeVar`);
 #' * `recommended`: `"fixed"` (per-site paired) unless there are fewer than three replicates
@@ -75,17 +82,26 @@ dpu_diagnostics <- function(x, min_pairs = 6, max_log_var_ratio = log(3), max_lo
   rho_pool <- stats::cor(as.vector(rS[k2, ]), as.vector(rP[k2, ]), use = "complete.obs")
   v0 <- log_ratio_null_var(nu[k2], rho_pool, n_mc)
   excess <- stats::var(lr) - v0
-  rr <- vapply(which(keep & rowSums(ok) >= min_pairs), function(i) stats::cor(rS[i, ], rP[i, ], use = "complete.obs"), numeric(1))
+  rr <- unname(vapply(which(keep & rowSums(ok) >= min_pairs), function(i) stats::cor(rS[i, ], rP[i, ], use = "complete.obs"), numeric(1)))
+  # designs too small for per-site correlations (fewer than `min_pairs` samples): the pooled correlation is reported
+  rho_med <- if (length(rr)) stats::median(rr) else rho_pool
   vd <- rowSums((rS - rP)^2, na.rm = TRUE) / nu
+  # per-site effective correlation 2 s_SP / (s_S^2 + s_P^2): its median over sites is close to median-unbiased whatever the
+  # residual degrees of freedom, unlike the product of the median correlation and of the factor of the median variance ratio
+  r_eff <- 2 * (rowSums(rS * rP, na.rm = TRUE) / nu)[k2] / (vS[k2] + vP[k2])
   d0 <- tryCatch(limma::squeezeVar(vd[keep & vd > 0], nu[keep & vd > 0])$df.prior, error = function(e) NA_real_)
   reps <- stats::median(per_grp[keep, , drop = FALSE])
+  mix <- if (!is.null(a$mixture) && !all(is.na(a$mixture))) as.character(a$mixture) else rep("", ncol(S))
+  nu_model <- rowSums(ok) - rowSums(per_grp > 0) - pmax(rowSums(count_by(mix) > 0) - 1, 0)   # additive model: conditions + mixtures
+  res_df <- if (any(k2)) stats::median(nu_model[k2]) else NA_real_
   sd_ratio <- sqrt(max(excess, 0)) / 2
   rec <- if (reps < 3 && abs(stats::median(lr)) <= max_log_var_ratio && sd_ratio <= max_log_sd_ratio_sd) "random" else "fixed"
   # the spread is estimated with error: near its threshold, the consensus model is a sensitivity analysis only
   note <- if (rec == "random" && sd_ratio > max_log_sd_ratio_sd - 0.1)
     "spread of the variance ratio close to its threshold: keep the per-site model as primary and the consensus model as a sensitivity analysis" else ""
-  data.frame(sites = sum(k2), replicates_per_group = reps,
-             rho_obs_median = stats::median(rr), rho_obs_q25 = unname(stats::quantile(rr, 0.25)), rho_obs_q75 = unname(stats::quantile(rr, 0.75)), rho_obs_pooled = rho_pool,
+  data.frame(sites = sum(k2), replicates_per_group = reps, residual_df = res_df, effective_correlation_median = if (length(r_eff)) stats::median(r_eff) else NA_real_,
+             rho_obs_median = rho_med, rho_obs_q25 = if (length(rr)) unname(stats::quantile(rr, 0.25)) else NA_real_,
+             rho_obs_q75 = if (length(rr)) unname(stats::quantile(rr, 0.75)) else NA_real_, rho_obs_pooled = rho_pool,
              log_var_ratio_median = stats::median(lr), log_var_ratio_excess = excess, log_sd_ratio_sd = sd_ratio, prior_df_per_site = d0,
              recommended = rec, note = note, stringsAsFactors = FALSE)
 }

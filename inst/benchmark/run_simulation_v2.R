@@ -113,7 +113,7 @@ local({
         run("limma", imp, method_limma(x, ctr, pi0_method = "bh", blocking = "random", complete_pairs = FALSE))
         if ("msqrob2ptm" %in% have) run("msqrob2ptm", imp, method_msqrob2ptm(x, ctr))
         if (imp == "none") {
-          run("limma_unpaired", imp, method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", pair_by_sample = FALSE))
+          run("limma_unpaired", imp, method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", pair_by_sample = FALSE, complete_pairs = FALSE))
           run("limma_weighted", imp, method_limma(x, ctr, pi0_method = "bh", weights = TRUE, blocking = "random", complete_pairs = FALSE))
           if (!is.null(arms[["limma none"]])) {
             nc <- arms[["limma none"]]; nc <- nc[nc$analysis == "ptm_DPA", ]; nc$analysis <- "ptm_DPU"

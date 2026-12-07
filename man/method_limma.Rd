@@ -52,10 +52,10 @@ observed features varies between samples. Exploratory; default \code{FALSE}.}
 (\code{limma::lmFit} only, residual degrees of freedom): used in the benchmark to isolate the
 effect of moderation from that of pairing.}
 
-\item{complete_pairs}{restrict the consensus-correlation DPU fit (\code{blocking = "random"}) to
+\item{complete_pairs}{restrict the DPU fits that pool the site and protein residuals (the consensus model,
+\code{blocking = "random"}, and the unpaired model, \code{blocking = "none"} or \code{pair_by_sample = FALSE}) to
 samples in which both the site and its protein are quantified (default; see Details). \code{FALSE} gives the
-all-observation consensus fit of earlier development versions of DiffPTM, which was anti-conservative for sites
-with unpaired values.}
+all-observation fits, which were anti-conservative for sites with unpaired values.}
 
 \item{...}{ignored (lets \code{\link[=run_methods]{run_methods()}} pass method-specific arguments).}
 }
@@ -112,5 +112,9 @@ this unpaired value inform the other component; in the benchmark this made the
 all-observation consensus fit (default of earlier development versions of DiffPTM) anti-conservative.
 \code{complete_pairs = TRUE} (default) sets unpaired values to \code{NA} before fitting the consensus
 model, so that only samples with both values enter. The per-site paired model ignores
-unpaired values by construction.
+unpaired values by construction. The same restriction applies to the unpaired model
+(\code{blocking = "none"} or \code{pair_by_sample = FALSE}), which also pools the site and protein residuals
+into one variance: when a site has fewer values than its protein and a larger variance, the pooled
+variance understates its uncertainty (in the rat tissues of the DiffPTM article, 6 to 12 \% of the
+p-values of null comparisons were below 0.05 for such sites, against 3 to 7 \% on complete pairs).
 }

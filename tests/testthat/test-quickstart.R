@@ -23,8 +23,11 @@ test_that("pairing_advice reproduces the thresholds of the article and words the
   expect_equal(round(a$effective_correlation, 2), 0.24)        # Atg16l1 medians (Eq. 8 of the article)
   expect_equal(round(a$pairing_threshold, 2), 0.27)            # three samples, d0 = 4
   expect_equal(round(a$unpaired_variance_ratio, 2), 1.31)
+  expect_equal(a$variance_ratio, 2.9); expect_equal(a$unpaired_df_overstatement, 2 * (1 + 2.9^2) / (1 + 2.9)^2)   # 1.24: the pooled variance has 6.5 degrees of freedom, not 8
   expect_identical(a$pairing, "neutral")
   d$prior_df_per_site <- 0; b <- pairing_advice(NULL, d)
+  expect_match(b$advice, "depends on the aim"); expect_match(b$advice, "about twice its nominal FDR")
+  d5 <- d; d5$replicates_per_group <- 5; expect_match(pairing_advice(NULL, d5)$advice, "remains the suggested analysis")
   expect_equal(round(b$pairing_threshold, 2), 0.66); expect_identical(b$pairing, "costs power")   # without moderation
   d$prior_df_per_site <- Inf; expect_equal(pairing_advice(NULL, d)$pairing_threshold, 0)
   expect_identical(pairing_advice(NULL, d)$pairing, "gains power")
@@ -34,4 +37,37 @@ test_that("pairing_advice reproduces the thresholds of the article and words the
   sim <- simulate_ptm_features(n_rep = 3, n_proteins = 300, n_sites = 200, seed = 1)
   x <- match_ptm_to_protein(filter_min_observed(sim_to_experiment(sim), min_n = 2), "id")
   expect_s3_class(pairing_advice(x), "data.frame")
+})
+
+test_that("site_protein_correlation() returns the per-site quantities of the article", {
+  ex  <- system.file("extdata", "example", package = "DiffPTM")
+  ann <- read_annotation(file.path(ex, "annotation.tsv"))
+  x <- new_ptm_experiment(import_protein(file.path(ex, "protein.tsv"), "Generic"), import_ptm(file.path(ex, "ptm.tsv"), "Generic"),
+                          annotation = list(protein = ann, ptm = ann)) |> filter_min_observed(min_n = 2) |> normalise() |> match_ptm_to_protein("id")
+  r <- site_protein_correlation(x)
+  expect_true(nrow(r) > 10)
+  expect_true(all(abs(r$effective_correlation) <= abs(r$correlation) + 1e-12))
+  expect_equal(r$effective_correlation, r$correlation * 2 * sqrt(r$var_ratio) / (1 + r$var_ratio))
+  # r = 1 - s_d^2 / (s_S^2 + s_P^2): the share of the unpaired variance removed by pairing
+  S <- x$ptm$intensity[r$feature_id, ]; P <- x$ptm$protein_intensity[r$feature_id, colnames(S)]; g <- as.character(groups_of(x, "ptm"))
+  d <- S - P; for (k in unique(g)) d[, g == k] <- d[, g == k] - rowMeans(d[, g == k, drop = FALSE], na.rm = TRUE)
+  expect_equal(r$effective_correlation, unname(1 - (rowSums(d^2, na.rm = TRUE) / r$residual_df) / (r$var_site + r$var_protein)))
+  # consistent with the dataset-level diagnostics
+  expect_equal(median(r$correlation[r$pairs >= 6]), dpu_diagnostics(x)$rho_obs_median, tolerance = 0.05)
+})
+
+test_that("dpu_diagnostics() and pairing_advice() run on a design with fewer than six samples", {
+  ex  <- system.file("extdata", "example", package = "DiffPTM")
+  ann <- read_annotation(file.path(ex, "annotation.tsv"))
+  x <- new_ptm_experiment(import_protein(file.path(ex, "protein.tsv"), "Generic"), import_ptm(file.path(ex, "ptm.tsv"), "Generic"),
+                          annotation = list(protein = ann, ptm = ann))
+  g <- as.character(groups_of(x, "ptm")); keep <- unlist(lapply(unique(g)[1:2], function(k) utils::head(which(g == k), 2)))
+  skip_if(length(keep) < 4)
+  smp <- colnames(x$ptm$intensity)[keep]
+  x$ptm$intensity <- x$ptm$intensity[, smp, drop = FALSE]; x$protein$intensity <- x$protein$intensity[, smp, drop = FALSE]
+  a <- ann[match(smp, ann$sample), ]; x$annotation <- list(protein = a, ptm = a)
+  x <- match_ptm_to_protein(filter_min_observed(x, min_n = 2), "id")
+  d <- dpu_diagnostics(x)
+  expect_equal(nrow(d), 1L); expect_true(is.na(d$rho_obs_q25)); expect_equal(d$rho_obs_median, d$rho_obs_pooled)
+  expect_equal(nrow(pairing_advice(x, d)), 1L)
 })

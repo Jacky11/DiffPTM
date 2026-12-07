@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="518" height="600" viewBox="0 0 518 600" font-family="'TeX Gyre Heros', Helvetica, Arial, sans-serif">
+  <!-- DiffPTM hexagon sticker (pointy-top hexagon, 518 x 600: the hexSticker proportions) -->
+  <polygon points="259,7 512.7,153.5 512.7,446.5 259,593 5.3,446.5 5.3,153.5" fill="#0b3d7a" stroke="#7fb0ea" stroke-width="14" stroke-linejoin="round"/>
+  <!-- a protein carrying the modification, and the same protein without it -->
+  <rect x="139" y="128" width="240" height="72" rx="36" fill="#7fb0ea"/>
+  <circle cx="322" cy="126" r="50" fill="#eb6834" stroke="#0b3d7a" stroke-width="8"/>
+  <text x="322" y="156" font-size="84" font-weight="bold" fill="#fff" text-anchor="middle">P</text>
+  <rect x="139" y="226" width="240" height="72" rx="36" fill="#7fb0ea"/>
+  <!-- name -->
+  <text x="259" y="402" font-size="100" font-weight="bold" text-anchor="middle"><tspan fill="#fff">Diff</tspan><tspan fill="#ff9a6b">PTM</tspan></text>
+  <!-- point and click -->
+  <g stroke="#ff9a6b" stroke-width="7" stroke-linecap="round">
+    <line x1="222" y1="446" x2="204" y2="432"/><line x1="240" y1="438" x2="240" y2="418"/><line x1="258" y1="446" x2="276" y2="432"/>
+  </g>
+  <g transform="translate(240,452) scale(1.25)">
+    <path d="M0,0 L0,62 L16,48 L27,74 L40,68 L29,43 L50,43 z" fill="#fff" stroke="#0b3d7a" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -173,7 +173,7 @@ mod_design_server <- function(id, raw) {
         shiny::tags$ul(style = "padding-left: 18px; margin-bottom: 6px;", lapply(s$messages, shiny::tags$li)),
         shiny::p(class = "step-help", style = "margin-bottom: 0;",
                  "Paired samples are taken to be the enriched and total fractions of the same biological sample. If they are not, ",
-                 "choose 'None (unpaired)' at the Statistics step."))
+                 "choose 'None (unpaired model, complete pairs)' at the Statistics step."))
     })
     output$summary <- shiny::renderTable({
       shiny::req(ann$protein, ann$ptm)

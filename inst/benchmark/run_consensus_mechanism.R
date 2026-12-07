@@ -23,7 +23,7 @@ local({
       consensus = q(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", blocking = "random", complete_pairs = FALSE)),
       consensus_complete = q(method_limma(xc, ctr, analyses = "ptm_DPU", pi0_method = "bh", blocking = "random")),
       per_site = q(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", blocking = "fixed")),
-      unpaired = q(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", pair_by_sample = FALSE)))
+      unpaired = q(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", pair_by_sample = FALSE, complete_pairs = FALSE)))
     for (a in names(res)) res[[a]]$method <- a
     res <- do.call(rbind, res)
     cov <- data.frame(feature_id = rownames(S),

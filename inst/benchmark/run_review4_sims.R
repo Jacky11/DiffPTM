@@ -65,8 +65,8 @@ local({
     L <- function(xx, ...) q(method_limma(xx, ctr, analyses = "ptm_DPU", pi0_method = "bh", ...))
     arms <- if (part == "grid") list(per_site = function() L(x, blocking = "fixed"), consensus_complete = function() L(xc, blocking = "random")) else c(list(
       consensus = function() L(x, blocking = "random", complete_pairs = FALSE), consensus_complete = function() L(xc, blocking = "random"),
-      per_site = function() L(x, blocking = "fixed"), unpaired = function() L(x, pair_by_sample = FALSE),
-      unpaired_ordinary = function() L(x, pair_by_sample = FALSE, moderate = FALSE),
+      per_site = function() L(x, blocking = "fixed"), unpaired = function() L(x, pair_by_sample = FALSE, complete_pairs = FALSE),
+      unpaired_ordinary = function() L(x, pair_by_sample = FALSE, complete_pairs = FALSE, moderate = FALSE),
       msqrob2ptm = function() q(method_msqrob2ptm(x, ctr, analyses = "ptm_DPU")),
       no_correction = function() { r <- q(method_limma(x, ctr, analyses = "ptm_DPA", pi0_method = "bh")); r$analysis <- "ptm_DPU"; r }),
       if (g$scenario %in% c("baseline", "outliers_2pc", "outliers_5pc")) list(msqrob2ptm_nonrobust = function() q(method_msqrob2ptm(x, ctr, analyses = "ptm_DPU", robust = FALSE)))

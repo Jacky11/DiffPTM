@@ -16,7 +16,7 @@ mod_stats_ui <- function(id) {
         shiny::uiOutput(ns("reference_ui")),
         shiny::radioButtons(ns("blocking"), "Within-sample pairing of site and protein (usage) / subject blocking",
                             c("Per-site pairing, fixed sample effect (default)" = "auto",
-                              "Consensus correlation, random sample effect (complete pairs)" = "random", "None (unpaired)" = "none"), inline = FALSE)
+                              "Consensus correlation, random sample effect (complete pairs)" = "random", "None (unpaired model, complete pairs)" = "none"), inline = FALSE)
       ),
       shiny::column(4,
         shiny::selectInput(ns("pi0"), "Multiple-testing adjustment", c("Benjamini-Hochberg (default)" = "bh", "Adaptive BH, pi0 by Pounds (cp4p)" = "pounds", "Adaptive BH, pi0: abh (cp4p)" = "abh",

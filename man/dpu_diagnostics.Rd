@@ -38,7 +38,9 @@ value within its group (and TMT mixture):
 \details{
 \itemize{
 \item \code{rho_obs_median}, \code{rho_obs_q25}, \code{rho_obs_q75}: per-site Pearson correlation of the
-site and protein residuals (sites with at least \code{min_pairs} complete pairs);
+site and protein residuals (sites with at least \code{min_pairs} complete pairs; when the design
+has fewer samples than \code{min_pairs}, the pooled correlation is returned as the median and the
+quartiles are \code{NA});
 \item \code{log_var_ratio_median}: median over sites of \code{log(s_S^2 / s_P^2)} (natural log; 0 when the
 site and its protein vary alike, about 1.6-2.4 in the phosphoproteomes of the DiffPTM
 benchmark);
@@ -56,6 +58,11 @@ converts the log variance ratio to the log SD ratio;
 same for every site; checked in the DiffPTM benchmark, \code{review5_diagnostic_null.R});
 \item \code{rho_obs_pooled}: correlation of the site and protein residuals pooled over sites;
 \item \code{replicates_per_group}: the median number of complete pairs per condition;
+\item \code{effective_correlation_median}: the median over sites of the per-site effective correlation
+\verb{2 s_SP / (s_S^2 + s_P^2)} (see \code{\link[=site_protein_correlation]{site_protein_correlation()}}), the value that \code{\link[=pairing_advice]{pairing_advice()}} compares
+with its threshold;
+\item \code{residual_df}: the median residual degrees of freedom of the per-site paired model (complete
+pairs minus the numbers of conditions and of additional TMT mixtures), used by \code{\link[=pairing_advice]{pairing_advice()}};
 \item \code{prior_df_per_site}: the prior degrees of freedom \code{d0} of the moderated variances of the
 within-sample differences (\code{limma::squeezeVar});
 \item \code{recommended}: \code{"fixed"} (per-site paired) unless there are fewer than three replicates

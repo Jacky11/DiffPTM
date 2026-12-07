@@ -28,7 +28,7 @@ local({
     add <- function(label, r) { r$method <- label; res[[label]] <<- r }
     add("paired_random", suppressWarnings(method_limma(x, ctr, pi0_method = "bh", blocking = "random", complete_pairs = FALSE)))   # consensus model on every observed value (the default when this benchmark was first run)
     add("paired_fixed", suppressWarnings(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", blocking = "fixed")))
-    add("unpaired", suppressWarnings(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", pair_by_sample = FALSE)))
+    add("unpaired", suppressWarnings(method_limma(x, ctr, analyses = "ptm_DPU", pi0_method = "bh", pair_by_sample = FALSE, complete_pairs = FALSE)))
     nc <- res$paired_random[res$paired_random$analysis == "ptm_DPA", ]; nc$analysis <- "ptm_DPU"; add("no_correction", nc)
     if ("msqrob2ptm" %in% available_methods()) add("msqrob2ptm", suppressWarnings(suppressMessages(method_msqrob2ptm(x, ctr))))
     res <- do.call(rbind, res)

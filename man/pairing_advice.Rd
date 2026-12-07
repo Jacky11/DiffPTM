@@ -17,9 +17,11 @@ sites, the Benjamini-Hochberg procedure at 5 \% typically accepts p-values betwe
 \value{
 a one-row data frame: \code{effective_correlation}, \code{pairing_threshold}, \code{unpaired_variance_ratio}
 (\eqn{1/(1 - r)}, the factor by which a model without pairing misstates the variance),
-\code{replicates_per_group}, \code{prior_df_per_site}, \code{pairing} (\code{"gains power"}, \code{"costs power"}, \code{"neutral"}
-when \eqn{r} is within 0.05 of the threshold, or \code{"needed"} when \eqn{r < 0}) and \code{advice}, one
-sentence for the report.
+\code{variance_ratio} (median ratio of the site to the protein residual variance), \code{unpaired_df_overstatement}
+(\eqn{2 (1 + k^2)/(1 + k)^2}, 1 when site and protein vary alike and up to 2),
+\code{replicates_per_group}, \code{residual_df}, \code{prior_df_per_site}, \code{pairing} (\code{"gains power"}, \code{"costs power"}, \code{"neutral"}
+when \eqn{r} is within 0.05 of the threshold, or \code{"needed"} when \eqn{r < 0}) and \code{advice}, a short
+text for the report.
 }
 \description{
 Pairing each site with its own protein removes the variation that the two share, but halves the
@@ -28,20 +30,37 @@ quantities that decide which effect dominates, and words the consequence:
 }
 \details{
 \itemize{
-\item the \emph{effective correlation} \eqn{r = \rho\, 2\sqrt{k}/(1 + k)}, from the median within-sample
-correlation \eqn{\rho} and the median ratio \eqn{k} of the site to the protein residual variance. The
+\item the \emph{effective correlation} of the dataset: the median over sites of the per-site estimates
+\eqn{2 s_{SP}/(s_S^2 + s_P^2)} (\code{effective_correlation_median} of \code{\link[=dpu_diagnostics]{dpu_diagnostics()}}); for a site,
+\eqn{r = \rho\, 2\sqrt{k}/(1 + k)}, with \eqn{\rho} the within-sample correlation and \eqn{k} the ratio of
+the site to the protein residual variance. The
 squared standard error of a model without pairing is too large by the factor \eqn{1/(1 - r)} when
 \eqn{r > 0}, and too small when \eqn{r < 0};
-\item the \emph{pairing threshold} \eqn{r^* = 1 - (t_{d_0 + 4n - 4} / t_{d_0 + 2n - 2})^2}, where \eqn{t_\nu} is the
-two-sided critical value at level \code{alpha} with \eqn{\nu} degrees of freedom, \eqn{n} the number of
-complete pairs per condition and \eqn{d_0} the prior degrees of freedom of the moderated variances.
-Pairing gains power over an unpaired model when \eqn{r > r^*}.
+\item the \emph{pairing threshold} \eqn{r^* = 1 - (t_{d_0 + 2\nu} / t_{d_0 + \nu})^2}, where \eqn{t_m} is the
+two-sided critical value at level \code{alpha} with \eqn{m} degrees of freedom, \eqn{\nu} the residual
+degrees of freedom of the per-site paired model (\eqn{2n - 2} for two conditions of \eqn{n} complete
+pairs; \code{residual_df} of \code{\link[=dpu_diagnostics]{dpu_diagnostics()}}) and \eqn{d_0} the prior degrees of freedom of the moderated
+variances. An unpaired model has twice these residual degrees of freedom. Pairing gains power over an
+unpaired model when \eqn{r > r^*}.
 }
 
-The threshold is written for a comparison of two conditions without mixture effect and is indicative.
+The threshold is indicative: it compares the two models on complete pairs, at one p-value level.
+It is also an upper bound of what pairing costs. An unpaired model that pools the site and protein
+residuals into one variance is credited with \eqn{2\nu} degrees of freedom, which is right only when
+the site and its protein have the same variance. When their ratio is \eqn{k}, the pooled variance has
+about \eqn{\nu (1 + k)^2/(1 + k^2)} degrees of freedom (Satterthwaite), fewer than \eqn{2\nu}, and the
+p-values of the unpaired model are too small. The paired test on the within-sample differences is exact
+whatever the correlation and the variance ratio. \code{unpaired_df_overstatement} gives the factor by which
+the unpaired model overstates its degrees of freedom at the median variance ratio of the dataset.
+
 The function describes the design; it does not change the model that is fitted, and it is not a
 model-selection rule: a form chosen on the data that are then tested makes the error rate conditional
-on that choice.
+on that choice. The per-site paired model is the analysis whose error rate does not depend on these
+quantities; the threshold tells what it costs or gains in sites called. When \eqn{r} is below the
+threshold with three or four complete pairs per condition, the advice states the two options of the
+article: the per-site model when the error rate must be the one announced, or the unpaired model on
+complete pairs when sensitivity comes first, at a stricter nominal level because its actual error rate
+was about twice its nominal FDR in the simulations and in comparisons without expected change.
 }
 \examples{
 sim <- simulate_ptm_features(n_rep = 3, n_proteins = 300, n_sites = 200, seed = 1)
