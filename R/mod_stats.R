@@ -31,7 +31,8 @@ mod_stats_ui <- function(id) {
       ),
       shiny::column(4, shiny::h4("Contrasts to be tested"),
                     shiny::p(class = "step-help", "With a second factor (e.g. time), conditions are compared within each of its levels."),
-                    shiny::tableOutput(ns("contrasts")))
+                    shiny::tableOutput(ns("contrasts")),
+                    shiny::uiOutput(ns("r_plot_ui")))
     )
   )
 }
@@ -68,8 +69,11 @@ mod_stats_server <- function(id, processed) {
       # sensitivity of the usage calls to the unit protein coefficient (0.8 and 1.2), always run with the default model
       bc <- if ("limma" %in% sel && "ptm_DPU" %in% input$analyses)
         tryCatch(suppressWarnings(usage_beta_check(x, contrasts(), beta = 1 + c(-1, 1) * (input$beta_range %||% 20) / 100, fdr = input$fdr, pi0_method = input$pi0, blocking = input$blocking)), error = function(e) NULL)
+      # spread of the effective site-protein correlation over the sites (plot, note and Excel sheet site_protein_correlation)
+      sp <- if ("ptm_DPU" %in% input$analyses && !is.null(x$ptm$protein_intensity))
+        tryCatch(suppressWarnings(effective_correlation_spread(x)), error = function(e) NULL)
       out(list(x = x, res = res, contrasts = contrasts(), fdr = input$fdr, min_log2fc = log2(input$fc), methods = sel, blocking = input$blocking,
-               pi0 = input$pi0, centring = cs, beta = bc, beta_range = input$beta_range %||% 20))
+               pi0 = input$pi0, centring = cs, beta = bc, beta_range = input$beta_range %||% 20, spread = sp))
     })
     output$status <- shiny::renderUI({
       s <- out(); shiny::req(s)
@@ -95,6 +99,9 @@ mod_stats_server <- function(id, processed) {
                                   sum(u$significant_few_pairs), sum(u$sites_significant), u$method[1]))
         pa <- tryCatch(suppressWarnings(pairing_advice(s$x)), error = function(e) NULL)   # effective correlation and pairing threshold
         if (!is.null(pa) && !is.na(pa$pairing)) note <- c(note, pa$advice)
+        if (!is.null(s$spread)) { e <- s$spread$summary
+          note <- c(note, sprintf("Spread over sites: the effective correlation of the %d sites with two complete pairs in every condition has a median of %.2f (quartiles %.2f to %.2f). Its standard deviation over sites is %.2f, against %.2f expected from sampling error alone: an estimated %s of the sites are above the threshold r* = %.2f, where pairing gains power, and %s below zero, where an unpaired model understates the variance. The estimate of one site is too imprecise to choose a model site by site (plot on the right; Excel sheet site_protein_correlation).",
+                                  e$sites, e$median, e$q25, e$q75, e$sd_estimates, e$sd_sampling, pct(e$share_above_threshold), e$threshold, pct(e$share_below_zero))) }
         if (sum(u$sites_significant) > 0)
           note <- c(note, sprintf("The FDR applies to sites, not to proteins or pathways: the %d significant sites (%s) are carried by %d proteins, and %d proteins are significant in the protein-level test (Excel sheet usage_per_protein, column protein_adj_pvalue).",
                                   sum(u$sites_significant), u$method[1], sum(u$proteins_with_significant_site), sum(u$proteins_significant)))
@@ -113,6 +120,11 @@ mod_stats_server <- function(id, processed) {
         if (length(note)) shiny::tags$ul(style = "margin-bottom: 4px; color: #8a5a00;", lapply(note, shiny::tags$li)),
         shiny::strong("See 5. Results."))
     })
+    output$r_plot_ui <- shiny::renderUI({
+      s <- out(); shiny::req(s, s$spread)
+      shiny::tagList(shiny::h4("Effective site-protein correlation"), shiny::plotOutput(session$ns("r_plot"), height = "400px"))
+    })
+    output$r_plot <- shiny::renderPlot({ s <- out(); shiny::req(s, s$spread); plot_effective_correlation(s$x, s$spread) })
     out
   })
 }

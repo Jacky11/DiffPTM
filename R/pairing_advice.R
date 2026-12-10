@@ -22,8 +22,8 @@
 #' residuals into one variance is credited with \eqn{2\nu} degrees of freedom, which is right only when
 #' the site and its protein have the same variance. When their ratio is \eqn{k}, the pooled variance has
 #' about \eqn{\nu (1 + k)^2/(1 + k^2)} degrees of freedom (Satterthwaite), fewer than \eqn{2\nu}, and the
-#' p-values of the unpaired model are too small. The paired test on the within-sample differences is exact
-#' whatever the correlation and the variance ratio. `unpaired_df_overstatement` gives the factor by which
+#' p-values of the unpaired model are too small. The paired test on the within-sample differences does not
+#' depend on the correlation or on the variance ratio (without moderation, it is the paired t test). `unpaired_df_overstatement` gives the factor by which
 #' the unpaired model overstates its degrees of freedom at the median variance ratio of the dataset.
 #'
 #' The function describes the design; it does not change the model that is fitted, and it is not a
@@ -72,11 +72,11 @@ pairing_advice <- function(x, diagnostics = NULL, alpha = 0.001) {
   head <- sprintf("the median within-sample correlation is %.2f, the site variance %.1f times the protein's and the median effective correlation r = %.2f; with %g residual degrees of freedom (%g complete pairs per condition), pairing gains power over an unpaired model when r exceeds about %.2f.",
                   rho, k, r, nu, n, thr)
   tail <- if (is.na(state)) "" else switch(state,
-    "gains power" = " Pairing is expected to gain power here: the per-site model is both exact and the most powerful analysis.",
-    "neutral" = " Here r is close to this threshold: pairing is expected to change power little, and the per-site test is the exact one.",
+    "gains power" = " Pairing is expected to gain power here: in our simulations the per-site model kept its nominal error rate and found more sites than an unpaired model.",
+    "neutral" = " Here r is close to this threshold: pairing is expected to change power little, and the per-site model kept its nominal error rate in our simulations.",
     "costs power" = if (n < 3) " Here the per-site model is expected to call fewer sites than an unpaired model, and with fewer than three replicates no model form combined useful power with an error rate near its nominal level in our simulations: treat the results as exploratory." else if (n >= 5)
-      " Here the per-site model is expected to call somewhat fewer sites than an unpaired model at the same nominal FDR. With five or more complete pairs per condition, the analyses called similar numbers of sites at the same actual error rate in our simulations, and the per-site test is the exact one: it remains the suggested analysis." else
-      sprintf(" Here the per-site model is expected to call fewer sites than an unpaired model, and the choice depends on the aim. If the error rate must be the one announced, keep the per-site model: its test is exact whatever the correlation and the variance ratio (add replicates, or raise its FDR level in the analysis plan). If sensitivity comes first, the unpaired model on complete pairs finds more sites, but with one pooled variance it counts %.1f times the degrees of freedom that it has at this variance ratio: in our simulations and in comparisons without expected change its actual error rate was about twice its nominal FDR, so call at a stricter level (2 %% for 5 %%) or report it as such. Fix the analysis and its level before looking at the results.", over),
+      " Here the per-site model is expected to call somewhat fewer sites than an unpaired model at the same nominal FDR. With five or more complete pairs per condition, the analyses called similar numbers of sites at the same actual error rate in our simulations, and the per-site model kept its nominal error rate: it remains the suggested analysis." else
+      sprintf(" Here the per-site model is expected to call fewer sites than an unpaired model, and the choice depends on the aim. If the error rate must be the one announced, keep the per-site model: its variance estimate does not depend on the correlation or on the variance ratio (add replicates, or raise its FDR level in the analysis plan). If sensitivity comes first, the unpaired model on complete pairs finds more sites, but with one pooled variance it counts %.1f times the degrees of freedom that it has at this variance ratio: in our simulations and in comparisons without expected change its actual error rate was about twice its nominal FDR, so call at a stricter level (2 %% for 5 %%) or report it as such. Fix the analysis and its level before looking at the results.", over),
     "needed" = " The correlation is negative: a model without pairing would understate the variance.")
   data.frame(effective_correlation = r, pairing_threshold = thr, unpaired_variance_ratio = 1 / (1 - r),
              variance_ratio = k, unpaired_df_overstatement = over,

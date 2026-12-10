@@ -136,6 +136,7 @@ write_results_xlsx <- function(x, res, path, extra = list(), blocking = "auto", 
              centring_sensitivity = "Sensitivity of the usage (DPU) calls of the single model to the centering: calls per contrast with the centering used, with the other centering, and with both (written when the normalisation diagnostic found a shift of the PTM assay between conditions)",
              centring_sites = "Usage (DPU) estimate and adjusted p-value of every tested site under the two centerings",
              beta_sensitivity = "Sensitivity of the usage (DPU) calls of the single model to the unit protein coefficient: for every tested site, whether it is called with the protein term scaled by 1 - x and 1 + x (x set in the Statistics step, 20 % by default; usage_beta_check()); robust_to_beta = called in all three fits. A sensitivity analysis, not an estimate or a test of the coefficient",
+             site_protein_correlation = "Effective site-protein correlation of every site with at least two complete site-protein pairs in every condition (site_protein_correlation(), effective_correlation_spread()): complete pairs, residual degrees of freedom, residual variances of the site and of its protein, their ratio, their Pearson correlation and the effective correlation 2 s_SP / (s_S^2 + s_P^2), the share of the variance of an unpaired usage estimate that pairing removes. The estimate of one site is imprecise: use the distribution over sites",
              usage_site_flags = "Flags on every usage (DPU) test: protein change of the site, complete site-protein pairs per group, number of TMT mixtures; report single-mixture sites separately and confirm calls with a large protein change")
   for (nm in names(extra)) add(nm, extra[[nm]], if (nm %in% names(known)) known[[nm]] else paste("Additional table:", nm), comments = TRUE)
   cdf <- do.call(rbind, coldesc)
@@ -215,6 +216,16 @@ group_means <- function(M, g) {
 describe_columns <- function(cols, samples = NULL) {
   rules <- list(
     "^feature_id$" = "Identifier of the feature (protein group, PTM site or peptidoform); the same in every sheet",
+    "^pairs$" = "Number of samples in which both the site and its protein are quantified (complete site-protein pairs)",
+    "^pairs_min_condition$" = "Fewest complete site-protein pairs in a condition",
+    "^residual_df$" = "Residual degrees of freedom of the per-site estimates: complete pairs minus the number of condition (x mixture) cells",
+    "^var_site$" = "Residual variance of the site log2 intensities around the mean of each condition (complete pairs)",
+    "^var_protein$" = "Residual variance of the protein log2 intensities around the mean of each condition (complete pairs)",
+    "^var_ratio$" = "var_site / var_protein",
+    "^correlation$" = "Pearson correlation of the site and protein residuals (complete pairs)",
+    "^effective_correlation$" = "Effective site-protein correlation 2 s_SP / (s_S^2 + s_P^2): share of the variance of an unpaired usage estimate that pairing the site with its protein removes (negative: an unpaired model understates the variance)",
+    "^mean_site$" = "Mean log2 intensity of the site over the complete pairs",
+    "^mean_protein$" = "Mean log2 intensity of the protein over the complete pairs",
     "^sample$" = "Sample",
     "^label$" = "Readable name of the feature (gene and site, e.g. GENE_S123, or protein)",
     "^gene$" = "Gene name(s), from the input table",

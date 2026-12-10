@@ -52,6 +52,7 @@ mod_download_server <- function(id, stats) {
         figs[[paste("Features per sample,", nm[[a]])]] <- safe(plot_detected_per_sample(s$x, a))
       }
       lab <- function(r, an) { meta <- if (an == "protein_DPA") s$x$protein$meta else s$x$ptm$meta; r$label <- meta$label[match(r$feature_id, meta$feature_id)]; r }
+      if (!is.null(s$spread)) figs[["Effective site-protein correlation of the sites"]] <- safe(plot_effective_correlation(s$x, s$spread))
       for (an in unique(s$res$analysis)) figs[[paste("Counts", an)]] <- plot_counts(s$res, s$fdr, s$min_log2fc, an)
       if (length(s$methods) > 1) for (an in unique(s$res$analysis)) for (ct in s$contrasts$name)
         figs[[paste("Agreement between methods", an, ct)]] <- plot_method_overlap(s$res, s$fdr, s$min_log2fc, an, ct)
@@ -78,6 +79,7 @@ mod_download_server <- function(id, stats) {
     output$xlsx <- shiny::downloadHandler("DiffPTM_results.xlsx", function(f) { s <- stats(); shiny::req(s)
       with_progress("Writing the Excel workbook", {
         extra <- if (length(s$methods) > 1) list(method_comparison = compare_methods(s$res, s$fdr, s$min_log2fc)$wide) else list()
+        if (!is.null(s$spread)) extra$site_protein_correlation <- s$spread$sites
         extra$detection_discordance <- detection_discordance(s$x)
         us <- tryCatch(usage_summary(s$x, s$res, s$contrasts, s$fdr), error = function(e) NULL)   # flags on usage calls, per-protein summary
         if (!is.null(us) && nrow(us$sites)) { extra$usage_counts <- us$counts; extra$usage_per_protein <- us$proteins; extra$usage_site_flags <- us$sites }

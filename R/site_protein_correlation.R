@@ -49,3 +49,69 @@ site_protein_correlation <- function(x, min_df = 2) {
              correlation = cSP[keep] / sqrt(vS[keep] * vP[keep]), effective_correlation = 2 * cSP[keep] / (vS[keep] + vP[keep]),
              mean_site = mS[keep], mean_protein = mP[keep], row.names = NULL, stringsAsFactors = FALSE)
 }
+
+#' Spread of the effective correlation over the sites of a dataset
+#'
+#' The median effective correlation (see [pairing_advice()]) summarises a dataset, but the effective correlation
+#' differs between sites. This function describes its spread over the sites used by [dpu_diagnostics()] (sites
+#' with at least two complete site-protein pairs in every condition): median and quartiles of the per-site estimates,
+#' their standard deviation, the standard deviation expected from sampling error alone, and the estimated shares
+#' of sites whose true effective correlation is above the pairing threshold \eqn{r^*} or below zero.
+#'
+#' The sampling spread is obtained by simulation: every site is given the median effective correlation of the
+#' dataset, its own residual degrees of freedom and its own variance ratio (`n_sim` draws per site, with a fixed
+#' internal seed that leaves the user's random stream unchanged). The standard deviation of the true values is the
+#' square root of the difference between the observed and the sampling variances. The shares are those of a normal
+#' distribution with this standard deviation, centred on the median: they are approximate, and the estimate of one
+#' site remains too imprecise to choose a model site by site.
+#'
+#' @param x A `ptm_experiment` after [match_ptm_to_protein()].
+#' @param diagnostics Optional output of [dpu_diagnostics()], to avoid computing it again.
+#' @param alpha Two-sided level at which the pairing threshold is computed (as in [pairing_advice()]).
+#' @param n_sim Number of simulated estimates per site for the sampling spread.
+#' @return A list: `summary`, a one-row data frame (`sites`, `median`, `q25`, `q75`, `sd_estimates`,
+#'   `sd_sampling`, `sd_true`, `threshold`, `share_above_threshold`, `share_below_zero`,
+#'   `observed_share_above_threshold`, `observed_share_below_zero`); `sites`, the per-site estimates of
+#'   [site_protein_correlation()] for these sites, with `pairs_min_condition` (fewest complete pairs in a condition);
+#'   `sampling`, the simulated estimates.
+#' @examples
+#' sim <- simulate_ptm_features(n_rep = 4, n_proteins = 300, n_sites = 200, seed = 1)
+#' x <- match_ptm_to_protein(sim_to_experiment(sim), "id")
+#' effective_correlation_spread(x)$summary
+#' @export
+effective_correlation_spread <- function(x, diagnostics = NULL, alpha = 0.001, n_sim = 20) {
+  sp <- site_protein_correlation(x, min_df = 2)
+  S <- x$ptm$intensity; P <- x$ptm$protein_intensity[, colnames(S), drop = FALSE]
+  ok <- !is.na(S) & !is.na(P); cond <- as.character(groups_of(x, "ptm"))
+  per <- vapply(unique(cond), function(g) rowSums(ok[, cond == g, drop = FALSE]), numeric(nrow(S)))
+  if (is.null(dim(per))) per <- matrix(per, nrow = nrow(S))
+  pmin_cond <- stats::setNames(apply(per, 1, min), rownames(S))
+  sp$pairs_min_condition <- unname(pmin_cond[sp$feature_id])
+  sp <- sp[sp$pairs_min_condition >= 2, , drop = FALSE]          # the sites of dpu_diagnostics()
+  pa <- tryCatch(pairing_advice(x, diagnostics, alpha = alpha), error = function(e) NULL)
+  thr <- if (is.null(pa)) NA_real_ else pa$pairing_threshold
+  r <- sp$effective_correlation
+  if (length(r) < 3) stop("Fewer than three sites with two complete pairs in every condition")
+  med <- stats::median(r)
+  # sampling spread with a fixed internal seed; the global random stream is restored
+  had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  if (had) old <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  on.exit(if (had) assign(".Random.seed", old, envir = globalenv()) else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) rm(".Random.seed", envir = globalenv()))
+  set.seed(20261210)
+  nu <- rep(sp$residual_df, each = n_sim); k <- rep(sp$var_ratio, each = n_sim)
+  samp <- numeric(length(nu))
+  for (v in unique(nu)) {
+    i <- which(nu == v); n <- length(i)
+    rho <- pmax(pmin(med * (1 + k[i]) / (2 * sqrt(k[i])), 0.999), -0.999)   # correlation giving r = median at variance ratio k
+    u <- matrix(stats::rnorm(n * v), n); w <- rho * u + sqrt(1 - rho^2) * matrix(stats::rnorm(n * v), n)
+    s <- sqrt(k[i]) * u
+    samp[i] <- 2 * rowSums(s * w) / (rowSums(s^2) + rowSums(w^2))
+  }
+  sd_obs <- stats::sd(r); sd_samp <- stats::sd(samp); sd_true <- sqrt(max(sd_obs^2 - sd_samp^2, 0))
+  share <- function(z, upper) if (!is.finite(z)) NA_real_ else if (sd_true > 0) { p <- stats::pnorm((z - med) / sd_true); if (upper) 1 - p else p } else as.numeric(if (upper) med > z else med < z)
+  summ <- data.frame(sites = length(r), median = med, q25 = unname(stats::quantile(r, 0.25)), q75 = unname(stats::quantile(r, 0.75)),
+                     sd_estimates = sd_obs, sd_sampling = sd_samp, sd_true = sd_true, threshold = thr,
+                     share_above_threshold = share(thr, TRUE), share_below_zero = share(0, FALSE),
+                     observed_share_above_threshold = if (is.finite(thr)) mean(r > thr) else NA_real_, observed_share_below_zero = mean(r < 0))
+  list(summary = summ, sites = sp, sampling = samp)
+}

@@ -275,3 +275,34 @@ plot_counts <- function(res, fdr = 0.05, min_log2fc = 0, analysis = "ptm_DPU") {
     ggplot2::labs(x = NULL, y = sprintf("significant features (FDR %s%%)", format(100 * fdr)), title = analysis) + theme_diffptm() +
     ggplot2::theme(axis.text.x = ggplot2::element_text(size = if (nlevels(d$contrast) > 4) 7 else 9))
 }
+
+#' Distribution of the effective site-protein correlation over the sites
+#'
+#' Histogram of the per-site effective correlation (see [effective_correlation_spread()]), with its median, the
+#' pairing threshold \eqn{r^*} of [pairing_advice()], and the distribution expected from sampling error alone if every
+#' site had the median value (dashed line). A spread wider than this line means that the effective correlation
+#' differs between sites.
+#' @param x A `ptm_experiment` after [match_ptm_to_protein()].
+#' @param spread Optional output of [effective_correlation_spread()].
+#' @return a ggplot object.
+#' @export
+plot_effective_correlation <- function(x, spread = NULL) {
+  sp <- if (is.null(spread)) effective_correlation_spread(x) else spread
+  s <- sp$summary; d <- data.frame(r = sp$sites$effective_correlation)
+  sm <- data.frame(r = sp$sampling[is.finite(sp$sampling)])
+  v <- data.frame(x = c(s$median, s$threshold), what = c("median", "pairing threshold r*"))
+  v <- v[is.finite(v$x), , drop = FALSE]
+  sub <- sprintf("%d sites: median %.2f, quartiles %.2f to %.2f\nestimated share of the sites above r* = %.2f: %s, below 0: %s",
+                 s$sites, s$median, s$q25, s$q75, s$threshold, pct(s$share_above_threshold), pct(s$share_below_zero))
+  ggplot2::ggplot(d, ggplot2::aes(.data$r)) +
+    ggplot2::geom_histogram(ggplot2::aes(y = ggplot2::after_stat(.data$density)), binwidth = 0.05, boundary = 0, fill = "#9ab7d6", colour = "white", linewidth = 0.2) +
+    ggplot2::geom_density(data = sm, ggplot2::aes(.data$r), colour = "#333333", linetype = "dashed", linewidth = 0.5, adjust = 1.2) +
+    ggplot2::geom_vline(data = v, ggplot2::aes(xintercept = .data$x, colour = .data$what), linewidth = 0.8) +
+    ggplot2::scale_colour_manual(values = c(median = "#0b3d7a", `pairing threshold r*` = "#eb6834"), name = NULL) +
+    ggplot2::coord_cartesian(xlim = c(-1, 1)) +
+    ggplot2::labs(x = "effective site-protein correlation of a site", y = "density", title = "Effective correlation of the sites",
+                  subtitle = paste0(sub, "\ndashed line: spread expected from sampling error alone,\nif every site had the median value")) +
+    theme_diffptm(11) + ggplot2::theme(legend.position = "bottom")
+}
+
+pct <- function(p) if (!is.finite(p)) "n.a." else if (p < 0.01) "<1 %" else if (p > 0.99) ">99 %" else sprintf("%.0f %%", 100 * p)
