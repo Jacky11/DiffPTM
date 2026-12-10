@@ -21,7 +21,8 @@ simulated dataset).
 | `run_current_releases.R` | The main grid with the current releases of the packages (Bioconductor 3.24), and the model-first analysis of prophosqua (moderated and unmoderated) on the 180 datasets with 20 % missing values and on 60 datasets with heterogeneous site variances |
 | `run_prophosqua_correct_first.R` | The correct-first analysis of prophosqua on the same 240 datasets, with observed and with imputed protein values; calls counted separately for sites fitted on observed values and for sites refitted at the limit of detection |
 | `run_low_correlation.R` | The main grid at the correlations of the real datasets (0.1, 0.2, 0.3), alone and with heterogeneous variances: per-site, consensus and unpaired models, msqrob2PTM, MSstatsPTM and the two analyses of prophosqua (parts given on the command line) |
-| `run_fdr_levels.R` | Adjusted p-value and truth of every site at six correlations, to compare the analyses at several nominal FDR levels: per-site, consensus and unpaired models, msqrob2PTM and prophosqua model-first |
+| `run_fdr_levels.R` | Adjusted p-value and truth of every site at six correlations, to compare the analyses at several nominal FDR levels: per-site, consensus and unpaired models, msqrob2PTM and prophosqua model-first by default, MSstatsPTM and prophosqua correct-first with the argument `analyses` |
+| `run_msstatsptm_main_grid.R` | MSstatsPTM on the datasets of the main grid (`run_simulation_v2.R`), on the site summaries and with its own feature-level workflow, to compare package versions (Supplementary Note 6) |
 | `prophosqua_functions.R` | Not a benchmark: the adapters that run prolfqua and the two analyses of prophosqua on a DiffPTM experiment, sourced by the four scripts above |
 
 Inputs of `run_spikein.R` are the MassIVE.quant exports of reanalysis RMSV000000669 (summarised
