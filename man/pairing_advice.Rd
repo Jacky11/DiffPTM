@@ -49,8 +49,8 @@ It is also an upper bound of what pairing costs. An unpaired model that pools th
 residuals into one variance is credited with \eqn{2\nu} degrees of freedom, which is right only when
 the site and its protein have the same variance. When their ratio is \eqn{k}, the pooled variance has
 about \eqn{\nu (1 + k)^2/(1 + k^2)} degrees of freedom (Satterthwaite), fewer than \eqn{2\nu}, and the
-p-values of the unpaired model are too small. The paired test on the within-sample differences is exact
-whatever the correlation and the variance ratio. \code{unpaired_df_overstatement} gives the factor by which
+p-values of the unpaired model are too small. The paired test on the within-sample differences does not
+depend on the correlation or on the variance ratio (without moderation, it is the paired t test). \code{unpaired_df_overstatement} gives the factor by which
 the unpaired model overstates its degrees of freedom at the median variance ratio of the dataset.
 
 The function describes the design; it does not change the model that is fitted, and it is not a
