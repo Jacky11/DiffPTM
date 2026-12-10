@@ -1,5 +1,35 @@
-# DiffPTM 0.0.1
+# DiffPTM 0.1.0
 
+* `effective_correlation_spread()` and `plot_effective_correlation()`: spread of the effective site-protein correlation
+  over the sites of a dataset (median, quartiles, spread expected from sampling error alone, estimated shares of sites
+  above the pairing threshold and below zero). The Statistics step of the interface shows the plot and a note, and the
+  exported workbook has a sheet `site_protein_correlation` with the per-site values.
+
+* `site_protein_correlation()`: per-site residual variances of a site and its protein, their correlation and the
+  effective correlation (the share of the variance of an unpaired usage estimate that pairing removes), for the analysis
+  of the site-protein correlation in the article.
+
+* The unpaired single model (`blocking = "none"` or `pair_by_sample = FALSE`) is now fitted on complete
+  site-protein pairs by default, as the consensus model (`complete_pairs = TRUE`): with every observed value, its pooled
+  variance understated the uncertainty of sites that have fewer values than their protein. `complete_pairs = FALSE`
+  gives the previous behaviour.
+* `pairing_advice()` also returns the median variance ratio of the dataset (`variance_ratio`) and the factor by which
+  an unpaired model with one pooled variance overstates its degrees of freedom at this ratio
+  (`unpaired_df_overstatement`, 1 when site and protein vary alike and up to 2). When pairing is expected to cost
+  sites, the advice now depends on the number of complete pairs per condition. With five or more, the per-site model
+  remains the suggested analysis. With three or four, it states the two options of the article: the per-site model
+  when the error rate must be the one announced (its variance estimate does not depend on the correlation or on the variance ratio),
+  or the unpaired model on complete pairs when sensitivity comes first, at a stricter nominal level because its
+  actual error rate was about twice its nominal FDR.
+* `pairing_advice()`: the effective correlation of the dataset is now the median over sites of the per-site estimates
+  (`effective_correlation_median`, a new column of `dpu_diagnostics()`), which is close to median-unbiased at any number of
+  replicates; the previous value, computed from the median correlation and the median variance ratio, was too high by
+  about 10 % with three or four samples per condition.
+* `pairing_advice()`: the pairing threshold now uses the residual degrees of freedom of the per-site model
+  (`residual_df`, a new column of `dpu_diagnostics()`), so that it also applies to designs with more than two
+  conditions or with TMT mixtures; for two conditions without mixture it is unchanged.
+* `dpu_diagnostics()` no longer fails on a design with fewer than six samples (for example 2 vs 2): the pooled
+  correlation is then reported in place of the median of the per-site correlations.
 * New function `pairing_advice()`: from the output of `dpu_diagnostics()`, the effective correlation of the
   dataset, the threshold above which pairing gains power over an unpaired model, and one sentence on the
   consequence. The Statistics step of the interface displays it after every fit. It describes the design and does

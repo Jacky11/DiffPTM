@@ -18,8 +18,8 @@ correct-then-model (msqrob2PTM) — and reports diagnostics that tell which one 
 support. Everything is available from a graphical interface that runs on your own computer
 (no data leave it) and from R functions.
 
-> **Development version (0.0.1).** DiffPTM is under active development and the accompanying
-> article is in preparation. Functions and defaults may still change; see [NEWS.md](NEWS.md).
+> **Version 0.1.0.** DiffPTM is actively maintained and the accompanying article is in
+> preparation. Functions and defaults may still change; see [NEWS.md](NEWS.md).
 
 ## Installation
 

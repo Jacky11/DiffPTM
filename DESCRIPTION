@@ -1,7 +1,7 @@
 Package: DiffPTM
 Type: Package
 Title: Differential Abundance and Usage Analysis of Post-Translational Modifications
-Version: 0.0.1
+Version: 0.1.0
 Authors@R: c(
     person("Quentin", "Giai Gianetto", email = "quentin.giaigianetto@pasteur.fr", role = c("aut", "cre")),
     person("Zina", "Salhi", role = "aut")
