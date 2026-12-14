@@ -45,7 +45,7 @@ TMT mixture either: declare mixtures in the *mixture* column.
   replicates of one sample are not biological replicates: average them before the analysis.
 - **Normalisation.** The message "What your data say" in step 3 is a suggestion, not a
   validated decision: choose the centering before looking at the results when you can. When a
-  shift of the PTM table between conditions is found, DiffPTM also gives the usage calls with
+  shift of the PTM table between conditions is found, DiffPTM also gives the significant usage sites with
   the other centering (Excel sheet `centring_sensitivity`).
 
 ## The six steps
@@ -60,7 +60,9 @@ TMT mixture either: declare mixtures in the *mixture* column.
    these samples are paired in the usage test), and conditions are read from the sample names
    without the replicate number. When the conditions combine two factors (e.g. mock / SARS_COV2 x
    6h / 24h), choose whether to compare the conditions within each time point (default), the other
-   way round, or all groups as one factor. Check the summary, edit cells if needed (double-click;
+   way round, or all groups as one factor. Check the summary and the *Pairing map*, which lists
+   which PTM run is paired with which proteome run and warns about unpaired samples, pairs whose
+   conditions differ and repeated sample names. Edit cells if needed (double-click;
    an empty condition means the run is not used) and click *Apply design*. *Advanced options*:
    bulk renaming, other parts of the names as condition, second factor, subject, TMT mixture,
    or an annotation file.

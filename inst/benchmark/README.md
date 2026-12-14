@@ -9,20 +9,20 @@ simulated dataset).
 
 | Script | What it computes |
 |---|---|
-| `run_simulation_v2.R` | Main grid: 540 simulated datasets (3 or 5 samples per condition × 10, 20, 40 % missing values × three shares of values missing at random × three within-sample correlations × 10 seeds); all model forms, with and without single imputation |
+| `run_simulation.R` | Main grid: 540 simulated datasets (3 or 5 samples per condition × 10, 20, 40 % missing values × three shares of values missing at random × three within-sample correlations × 10 seeds); all model forms, with and without single imputation |
 | `run_extra_seeds.R` | MSstatsPTM on the remaining seeds of the 20 % missing-value settings; msqrob2PTM with and without robust estimation |
 | `run_factorial.R` | Pairing × moderation factorial with one estimator (variants of the limma single model) |
 | `run_sensitivity.R` | Unit protein coefficient β ≠ 1, heterogeneous within-sample correlation, summarisation filter |
 | `run_sensitivity_complete_pairs.R` | The consensus model on complete pairs on the datasets of `run_sensitivity.R` |
 | `run_consensus_mechanism.R` | Why the all-observation consensus fit exceeds the nominal FDR (per-site results by pair completeness) |
-| `run_combination.R` | Combining the calls of several model forms (intersection, union, majority) |
-| `run_review4_sims.R` | Per-site and consensus models on the main grid; two samples per condition; departures from the simulation model; realistic variance structures; negative correlation (parts selected with `review4_config`) |
+| `run_combination.R` | Combining the significant sites of several model forms (intersection, union, majority) |
+| `run_additional_sims.R` | Per-site and consensus models on the main grid; two samples per condition; departures from the simulation model; realistic variance structures; negative correlation (parts selected with `sims_config`) |
 | `run_spikein.R` | MSstatsPTM ubiquitin spike-in (MassIVE RMSV000000669): sensitivity on the 40 heavy sites and background rate on light sites |
 | `run_current_releases.R` | The main grid with the current releases of the packages (Bioconductor 3.24), and the model-first analysis of prophosqua (moderated and unmoderated) on the 180 datasets with 20 % missing values and on 60 datasets with heterogeneous site variances |
-| `run_prophosqua_correct_first.R` | The correct-first analysis of prophosqua on the same 240 datasets, with observed and with imputed protein values; calls counted separately for sites fitted on observed values and for sites refitted at the limit of detection |
+| `run_prophosqua_correct_first.R` | The correct-first analysis of prophosqua on the same 240 datasets, with observed and with imputed protein values; significant sites counted separately for sites fitted on observed values and for sites refitted at the limit of detection |
 | `run_low_correlation.R` | The main grid at the correlations of the real datasets (0.1, 0.2, 0.3), alone and with heterogeneous variances: per-site, consensus and unpaired models, msqrob2PTM, MSstatsPTM and the two analyses of prophosqua (parts given on the command line) |
 | `run_fdr_levels.R` | Adjusted p-value and truth of every site at six correlations, to compare the analyses at several nominal FDR levels: per-site, consensus and unpaired models, msqrob2PTM and prophosqua model-first by default, MSstatsPTM and prophosqua correct-first with the argument `analyses` |
-| `run_msstatsptm_main_grid.R` | MSstatsPTM on the datasets of the main grid (`run_simulation_v2.R`), on the site summaries and with its own feature-level workflow, to compare package versions (Supplementary Note 6) |
+| `run_msstatsptm_main_grid.R` | MSstatsPTM on the datasets of the main grid (`run_simulation.R`), on the site summaries and with its own feature-level workflow, to compare package versions (Supplementary Note 6) |
 | `prophosqua_functions.R` | Not a benchmark: the adapters that run prolfqua and the two analyses of prophosqua on a DiffPTM experiment, sourced by the four scripts above |
 
 Inputs of `run_spikein.R` are the MassIVE.quant exports of reanalysis RMSV000000669 (summarised

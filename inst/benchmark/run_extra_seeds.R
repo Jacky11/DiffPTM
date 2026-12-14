@@ -1,8 +1,8 @@
 # Benchmark 1e: (a) MSstatsPTM (harmonised) on the seven seeds (4-10) not run in the main
 # grid, for the 20 % missing-value settings, so that the headline comparisons rest on 30 datasets per
 # entry for every strategy; (b) msqrob2PTM with and without robust estimation on ten datasets.
-# Output rows use the schema of run_simulation_v2.R and are merged into sim2_*.tsv by
-# draft/scripts/review_merge_extra.R.
+# Output rows use the schema of run_simulation.R and are merged into sim2_*.tsv by
+# the scripts of the accompanying article (https://github.com/Jacky11/DiffPTM-article).
 # Usage, from the package folder: devtools::load_all(); source("inst/benchmark/run_extra_seeds.R")
 local({
   cfg <- utils::modifyList(list(out = file.path(normalizePath("."), "benchmark", "results", "extra"), cores = 2,

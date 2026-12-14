@@ -1,5 +1,5 @@
 # MSstatsPTM on the main simulation benchmark with the current release (MSstatsPTM 2.16.0, MSstats 4.22.0).
-# The datasets are regenerated exactly as in run_simulation_v2.R, and the three MSstatsPTM arms of that script are run:
+# The datasets are regenerated exactly as in run_simulation.R, and the three MSstatsPTM arms of that script are run:
 #   harmonised : MSstatsPTM on the site and protein summaries of DiffPTM (the MSstatsPTM analysis of the article), on the 288
 #                datasets of the article (seeds 1 to 3 for every setting, seeds 4 to 10 for 20 % missing values)
 #   native_aft, native_none : MSstatsPTM on the feature-level data, with and without its imputation (seeds 1 to 3, 162 datasets)

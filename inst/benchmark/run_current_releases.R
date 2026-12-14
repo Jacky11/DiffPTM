@@ -1,9 +1,7 @@
-# The main benchmark repeated with the current releases of the packages (Bioconductor 3.24, release branches
-# of github.com/bioc, 25 November 2026): limma 4.0.0, MSstats 4.22.0, MSstatsConvert 1.24.0, MSstatsTMT 2.22.0,
-# MSstatsPTM 2.16.0, msqrob2 1.22.0, and prolfqua 1.9.5 with the usage test of prophosqua 0.3.0
-# (inst/benchmark/prophosqua_functions.R). The article's benchmark used Bioconductor 3.18 (limma 3.58.1, MSstatsPTM 2.4.4,
-# msqrob2 1.10.0). The datasets are regenerated exactly as in the main benchmark (run_review4_sims.R), so that the results
-# can be compared dataset by dataset with those of the article.
+# The main benchmark run with the release branches of Bioconductor 3.24 (github.com/bioc, 25 November 2026):
+# limma 4.0.0, MSstats 4.22.0, MSstatsConvert 1.24.0, MSstatsTMT 2.22.0, MSstatsPTM 2.16.0, msqrob2 1.22.0, and
+# prolfqua 1.9.5 with the usage test of prophosqua 0.3.0 (inst/benchmark/prophosqua_functions.R). The datasets are
+# generated exactly as in the main benchmark (run_additional_sims.R), so that the results can be compared dataset by dataset.
 #   grid            : the 540 datasets (10, 20, 40 % missing PTM values; MCAR shares 1, 0.5, 0.2; rho_bio 0, 0.5, 0.9;
 #                     3 and 5 samples; 10 seeds); prophosqua's test on the 180 datasets with 20 % missing values
 #   site_var_hetero : site variance 6.25 times the protein's, heterogeneous over sites; MCAR share 0.5 (60 datasets)
