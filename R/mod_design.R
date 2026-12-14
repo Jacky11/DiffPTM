@@ -26,6 +26,13 @@ mod_design_ui <- function(id) {
                  "Number of samples per group (condition, and second factor if any) in each table, and how many PTM samples ",
                  "are paired with a proteome sample (same ", shiny::em("sample"), " name)."),
         shiny::tableOutput(ns("summary")),
+        shiny::tags$details(open = NA,
+          shiny::tags$summary(shiny::strong("Pairing map"), " (which PTM run is paired with which proteome run)"),
+          shiny::p(class = "step-help", style = "margin-top: 6px;",
+                   "One row per sample name. A PTM run and a proteome run are paired when they have the same ", shiny::em("sample"),
+                   " name. Sites and Proteins are the numbers of features quantified in the run. Check that each pair is the enriched and the total fraction of the same biological sample: a wrong pairing is not detected by the tests."),
+          shiny::uiOutput(ns("pairing_warnings")),
+          shiny::div(style = "max-height: 340px; overflow: auto; font-size: 85%; margin-bottom: 10px;", shiny::tableOutput(ns("pairing_map")))),
         shiny::div(class = "alert alert-warning", style = "padding: 6px 10px; font-size: 90%;",
           shiny::strong("Replicates are biological samples. "),
           "Every sample counts as one independent replicate in the tests. Repeated injections of one sample, or several TMT channels ",
@@ -189,6 +196,25 @@ mod_design_server <- function(id, raw) {
                  `Paired` = vapply(cc, function(x) sum(uq$sample %in% paired & gq == x), 0L),
                  check.names = FALSE)
     }, digits = 0)
+    pmap <- shiny::reactive({
+      shiny::req(ann$protein, ann$ptm)
+      a <- tryCatch(raw(), error = function(e) NULL)
+      cnt <- function(d, assay) { d <- used(d); if (!nrow(d)) return(d)
+        M <- tryCatch(assay$intensity, error = function(e) NULL)
+        d$values <- if (!is.null(M) && all(d$run %in% colnames(M))) as.integer(colSums(!is.na(M[, d$run, drop = FALSE]))) else NA_integer_; d }
+      pairing_table(cnt(ann$ptm, a$ptm), cnt(ann$protein, a$protein))
+    })
+    output$pairing_map <- shiny::renderTable({
+      m <- pmap(); if (!nrow(m)) return(data.frame(Message = "No sample yet: fill the sample and condition columns."))
+      g <- ifelse(is.na(m$ptm_group), m$proteome_group, ifelse(is.na(m$proteome_group) | m$ptm_group == m$proteome_group, m$ptm_group, paste(m$ptm_group, "(PTM),", m$proteome_group, "(proteome)")))
+      data.frame(Sample = m$sample, `PTM run` = m$ptm_run, `Proteome run` = m$proteome_run, Group = g,
+                 Sites = m$ptm_values, Proteins = m$proteome_values, Status = m$status, check.names = FALSE)
+    }, digits = 0, na = "")
+    output$pairing_warnings <- shiny::renderUI({
+      w <- attr(pmap(), "warnings")
+      if (!length(w)) return(shiny::div(class = "alert alert-success", style = "padding: 6px 10px; font-size: 90%;", "Every PTM sample is paired with one proteome sample of the same condition."))
+      shiny::div(class = "alert alert-warning", style = "padding: 6px 10px; font-size: 90%;", shiny::tags$ul(style = "padding-left: 18px; margin-bottom: 0;", lapply(w, shiny::tags$li)))
+    })
     dt <- function(d) DT::datatable(d, editable = list(target = "cell", disable = list(columns = 0)), rownames = FALSE,
                                     options = list(dom = "t", paging = FALSE, scrollY = "330px", scrollCollapse = TRUE, ordering = FALSE))
     output$ann_protein <- DT::renderDT(dt(ann$protein))

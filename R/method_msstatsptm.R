@@ -136,9 +136,8 @@ msstats_contrast_matrix <- function(levels, contrasts) {
 }
 
 # Logging goes to a temporary file. The MSstatsPTM tutorial's `use_log_file = FALSE,
-# append = FALSE` is also valid; it failed in one of our first runs with
-# "Assertion on '!(append & !use_log_file)' failed" for reasons we did not identify,
-# and the temporary file avoids the question.
+# append = FALSE` is also valid; it can fail with
+# "Assertion on '!(append & !use_log_file)' failed", which the temporary file avoids.
 msstats_fit <- function(input, contrasts, data_type, settings, moderated) {
   logf <- tempfile("MSstatsPTM_", fileext = ".log"); on.exit(unlink(logf))
   log_args <- list(use_log_file = TRUE, append = FALSE, verbose = FALSE, log_file_path = logf)

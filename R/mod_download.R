@@ -81,10 +81,10 @@ mod_download_server <- function(id, stats) {
         extra <- if (length(s$methods) > 1) list(method_comparison = compare_methods(s$res, s$fdr, s$min_log2fc)$wide) else list()
         if (!is.null(s$spread)) extra$site_protein_correlation <- s$spread$sites
         extra$detection_discordance <- detection_discordance(s$x)
-        us <- tryCatch(usage_summary(s$x, s$res, s$contrasts, s$fdr), error = function(e) NULL)   # flags on usage calls, per-protein summary
+        us <- tryCatch(usage_summary(s$x, s$res, s$contrasts, s$fdr), error = function(e) NULL)   # flags on significant usage sites, per-protein summary
         if (!is.null(us) && nrow(us$sites)) { extra$usage_counts <- us$counts; extra$usage_per_protein <- us$proteins; extra$usage_site_flags <- us$sites }
         if (!is.null(s$centring)) { extra$centring_sensitivity <- s$centring$summary; extra$centring_sites <- s$centring$sites }
-        if (!is.null(s$beta)) extra$beta_sensitivity <- s$beta                                      # usage calls with a protein coefficient of 0.8 and 1.2   # usage calls with the other centering
+        if (!is.null(s$beta)) extra$beta_sensitivity <- s$beta                                      # significant usage sites with a protein coefficient of 0.8 and 1.2   # significant usage sites with the other centering
         write_results_xlsx(s$x, s$res, f, extra, if (is.null(s$blocking)) "auto" else s$blocking, methods_text = mm()) }) })
     output$pptx <- shiny::downloadHandler("DiffPTM_figures.pptx", function(f) { s <- stats(); shiny::req(s)
       with_progress("Building the PowerPoint figures", write_results_pptx(figures(s), f)) })

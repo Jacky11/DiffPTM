@@ -43,12 +43,13 @@ plot_volcano <- function(res, fdr = 0.05, min_log2fc = 0, label = NULL, max_labe
   res$Significant <- factor(res$Significant, levels = names(sig_colours))
   thr <- suppressWarnings(max(res$pvalue[res$adj_pvalue < fdr], na.rm = TRUE))
   n_sig <- sum(res$Significant == "Significant")
-  if (is.null(subtitle)) subtitle <- sprintf("%d of %d features significant (FDR %s%%%s)", n_sig, nrow(res), format(100 * fdr),
-                                             if (min_log2fc > 0) sprintf(", |log2FC| >= %s", format(min_log2fc)) else "")
+  if (is.null(subtitle)) subtitle <- sprintf("%d of %d features significant (FDR %s%%%s)%s", n_sig, nrow(res), format(100 * fdr),
+                                             if (min_log2fc > 0) sprintf(", |log2FC| >= %s", format(min_log2fc)) else "",
+                                             if (is.finite(thr)) "; dashed line: largest significant p-value" else "")
   p <- ggplot2::ggplot(res, ggplot2::aes(x = .data$log2FC, y = -log10(.data$pvalue), colour = .data$Significant)) +
     ggplot2::geom_point(alpha = 0.75, size = 1.4) +
     ggplot2::scale_colour_manual(values = sig_colours, drop = FALSE, name = NULL) +
-    ggplot2::labs(x = expression(log[2]~fold~change), y = expression(-log[10]~p), title = title, subtitle = subtitle) +
+    ggplot2::labs(x = expression(log[2]~fold~change), y = expression(-log[10]~"(unadjusted p-value)"), title = title, subtitle = subtitle) +
     theme_diffptm()
   if (min_log2fc > 0) p <- p + ggplot2::geom_vline(xintercept = c(-min_log2fc, min_log2fc), colour = "#888888", linetype = "dashed")
   if (is.finite(thr)) p <- p + ggplot2::geom_hline(yintercept = -log10(thr), colour = "#888888", linetype = "dashed")
@@ -279,7 +280,7 @@ plot_counts <- function(res, fdr = 0.05, min_log2fc = 0, analysis = "ptm_DPU") {
 #' Distribution of the effective site-protein correlation over the sites
 #'
 #' Histogram of the per-site effective correlation (see [effective_correlation_spread()]), with its median, the
-#' pairing threshold \eqn{r^*} of [pairing_advice()], and the distribution expected from sampling error alone if every
+#' pairing threshold \eqn{r^*} of [pairing_advice()], the threshold with corrected degrees of freedom when it differs, and the distribution expected from sampling error alone if every
 #' site had the median value (dashed line). A spread wider than this line means that the effective correlation
 #' differs between sites.
 #' @param x A `ptm_experiment` after [match_ptm_to_protein()].
@@ -290,19 +291,24 @@ plot_effective_correlation <- function(x, spread = NULL) {
   sp <- if (is.null(spread)) effective_correlation_spread(x) else spread
   s <- sp$summary; d <- data.frame(r = sp$sites$effective_correlation)
   sm <- data.frame(r = sp$sampling[is.finite(sp$sampling)])
-  v <- data.frame(x = c(s$median, s$threshold), what = c("median", "pairing threshold r*"))
+  thr_c <- if (!is.null(s$threshold_corrected_df) && is.finite(s$threshold_corrected_df) && is.finite(s$threshold) &&
+               s$threshold - s$threshold_corrected_df >= 0.005) s$threshold_corrected_df else NA_real_
+  lev <- c("median", "threshold r*", "threshold r*c (corrected degrees of freedom)")
+  v <- data.frame(x = c(s$median, s$threshold, thr_c), what = factor(lev, lev))
   v <- v[is.finite(v$x), , drop = FALSE]
-  sub <- sprintf("%d sites: median %.2f, quartiles %.2f to %.2f\nestimated share of the sites above r* = %.2f: %s, below 0: %s",
-                 s$sites, s$median, s$q25, s$q75, s$threshold, pct(s$share_above_threshold), pct(s$share_below_zero))
+  ci <- if (!is.null(s$median_lower) && is.finite(s$median_lower) && is.finite(s$median_upper)) sprintf(" (95 %% interval %.2f to %.2f)", s$median_lower, s$median_upper) else ""
+  sub <- sprintf("%d sites: median %.2f%s, quartiles %.2f to %.2f\nestimated share of the sites above r* = %.2f: %s, below 0: %s",
+                 s$sites, s$median, ci, s$q25, s$q75, s$threshold, pct(s$share_above_threshold), pct(s$share_below_zero))
   ggplot2::ggplot(d, ggplot2::aes(.data$r)) +
     ggplot2::geom_histogram(ggplot2::aes(y = ggplot2::after_stat(.data$density)), binwidth = 0.05, boundary = 0, fill = "#9ab7d6", colour = "white", linewidth = 0.2) +
     ggplot2::geom_density(data = sm, ggplot2::aes(.data$r), colour = "#333333", linetype = "dashed", linewidth = 0.5, adjust = 1.2) +
-    ggplot2::geom_vline(data = v, ggplot2::aes(xintercept = .data$x, colour = .data$what), linewidth = 0.8) +
-    ggplot2::scale_colour_manual(values = c(median = "#0b3d7a", `pairing threshold r*` = "#eb6834"), name = NULL) +
+    ggplot2::geom_vline(data = v, ggplot2::aes(xintercept = .data$x, colour = .data$what, linetype = .data$what), linewidth = 0.8) +
+    ggplot2::scale_colour_manual(values = c(median = "#0b3d7a", `threshold r*` = "#eb6834", `threshold r*c (corrected degrees of freedom)` = "#eb6834"), name = NULL) +
+    ggplot2::scale_linetype_manual(values = c(median = "solid", `threshold r*` = "solid", `threshold r*c (corrected degrees of freedom)` = "dotted"), name = NULL) +
     ggplot2::coord_cartesian(xlim = c(-1, 1)) +
     ggplot2::labs(x = "effective site-protein correlation of a site", y = "density", title = "Effective correlation of the sites",
                   subtitle = paste0(sub, "\ndashed line: spread expected from sampling error alone,\nif every site had the median value")) +
-    theme_diffptm(11) + ggplot2::theme(legend.position = "bottom")
+    theme_diffptm(11) + ggplot2::theme(legend.position = "bottom") + ggplot2::guides(colour = ggplot2::guide_legend(nrow = 2), linetype = ggplot2::guide_legend(nrow = 2))
 }
 
 pct <- function(p) if (!is.finite(p)) "n.a." else if (p < 0.01) "<1 %" else if (p > 0.99) ">99 %" else sprintf("%.0f %%", 100 * p)

@@ -45,7 +45,7 @@
 #'   change the results).
 #' @param min_features minimal number of features observed in every sample of two groups.
 #' @return a list with `table` (one row per assay and compared pair of groups), `suggestion` (`"global_median"`
-#'   or `"median"`; also returned as `recommendation`, its name in earlier versions), `case` (1, 2 or 3, see above)
+#'   or `"median"`), `case` (1, 2 or 3, see above)
 #'   and `message` (plain-language explanation).
 #' @examples
 #' sim <- simulate_ptm_features(n_rep = 3, n_proteins = 300, n_sites = 250, seed = 1)
@@ -81,7 +81,7 @@ normalisation_diagnostics <- function(x, contrasts = NULL, alpha = 0.05, bulk_ra
     }
   }
   tab <- do.call(rbind, rows)
-  if (is.null(tab)) return(list(table = NULL, suggestion = "global_median", recommendation = "global_median", case = NA_integer_,
+  if (is.null(tab)) return(list(table = NULL, suggestion = "global_median", case = NA_integer_,
                                 message = "Fewer than two groups: global median centering."))
   tab$shift_p_adj <- stats::ave(tab$shift_p, tab$assay, FUN = function(p) stats::p.adjust(p, "holm"))
   tab$significant <- !is.na(tab$shift_p_adj) & tab$shift_p_adj < alpha & abs(tab$shift) >= min_shift
@@ -115,5 +115,5 @@ normalisation_diagnostics <- function(x, contrasts = NULL, alpha = 0.05, bulk_ra
   }
   # the centering is chosen on the data that are then tested: say so whenever a shift is found
   if (case %in% 2:3) msg <- paste(msg, "A centering chosen from the data that are then tested makes the FDR conditional on that choice: decide the centering before the analysis whenever the design allows, and report the results with the other centering as a sensitivity analysis (centring_sensitivity(); done automatically in the interface).")
-  list(table = tab, suggestion = rec, recommendation = rec, case = case, message = msg)
+  list(table = tab, suggestion = rec, case = case, message = msg)
 }

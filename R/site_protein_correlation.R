@@ -69,8 +69,9 @@ site_protein_correlation <- function(x, min_df = 2) {
 #' @param diagnostics Optional output of [dpu_diagnostics()], to avoid computing it again.
 #' @param alpha Two-sided level at which the pairing threshold is computed (as in [pairing_advice()]).
 #' @param n_sim Number of simulated estimates per site for the sampling spread.
-#' @return A list: `summary`, a one-row data frame (`sites`, `median`, `q25`, `q75`, `sd_estimates`,
-#'   `sd_sampling`, `sd_true`, `threshold`, `share_above_threshold`, `share_below_zero`,
+#' @return A list: `summary`, a one-row data frame (`sites`, `median`, `median_lower` and `median_upper` (95 % interval of
+#'   the median, obtained by resampling proteins as in [pairing_advice()]), `q25`, `q75`, `sd_estimates`,
+#'   `sd_sampling`, `sd_true`, `threshold`, `threshold_corrected_df`, `share_above_threshold`, `share_below_zero`,
 #'   `observed_share_above_threshold`, `observed_share_below_zero`); `sites`, the per-site estimates of
 #'   [site_protein_correlation()] for these sites, with `pairs_min_condition` (fewest complete pairs in a condition);
 #'   `sampling`, the simulated estimates.
@@ -80,16 +81,11 @@ site_protein_correlation <- function(x, min_df = 2) {
 #' effective_correlation_spread(x)$summary
 #' @export
 effective_correlation_spread <- function(x, diagnostics = NULL, alpha = 0.001, n_sim = 20) {
-  sp <- site_protein_correlation(x, min_df = 2)
-  S <- x$ptm$intensity; P <- x$ptm$protein_intensity[, colnames(S), drop = FALSE]
-  ok <- !is.na(S) & !is.na(P); cond <- as.character(groups_of(x, "ptm"))
-  per <- vapply(unique(cond), function(g) rowSums(ok[, cond == g, drop = FALSE]), numeric(nrow(S)))
-  if (is.null(dim(per))) per <- matrix(per, nrow = nrow(S))
-  pmin_cond <- stats::setNames(apply(per, 1, min), rownames(S))
-  sp$pairs_min_condition <- unname(pmin_cond[sp$feature_id])
-  sp <- sp[sp$pairs_min_condition >= 2, , drop = FALSE]          # the sites of dpu_diagnostics()
+  sp <- diagnostic_sites(x)                                       # the sites of dpu_diagnostics()
   pa <- tryCatch(pairing_advice(x, diagnostics, alpha = alpha), error = function(e) NULL)
   thr <- if (is.null(pa)) NA_real_ else pa$pairing_threshold
+  thr_c <- if (is.null(pa)) NA_real_ else pa$pairing_threshold_corrected_df
+  ci <- if (is.null(pa)) c(NA_real_, NA_real_) else c(pa$effective_correlation_lower, pa$effective_correlation_upper)
   r <- sp$effective_correlation
   if (length(r) < 3) stop("Fewer than three sites with two complete pairs in every condition")
   med <- stats::median(r)
@@ -109,9 +105,38 @@ effective_correlation_spread <- function(x, diagnostics = NULL, alpha = 0.001, n
   }
   sd_obs <- stats::sd(r); sd_samp <- stats::sd(samp); sd_true <- sqrt(max(sd_obs^2 - sd_samp^2, 0))
   share <- function(z, upper) if (!is.finite(z)) NA_real_ else if (sd_true > 0) { p <- stats::pnorm((z - med) / sd_true); if (upper) 1 - p else p } else as.numeric(if (upper) med > z else med < z)
-  summ <- data.frame(sites = length(r), median = med, q25 = unname(stats::quantile(r, 0.25)), q75 = unname(stats::quantile(r, 0.75)),
-                     sd_estimates = sd_obs, sd_sampling = sd_samp, sd_true = sd_true, threshold = thr,
+  summ <- data.frame(sites = length(r), median = med, median_lower = ci[1], median_upper = ci[2], q25 = unname(stats::quantile(r, 0.25)), q75 = unname(stats::quantile(r, 0.75)),
+                     sd_estimates = sd_obs, sd_sampling = sd_samp, sd_true = sd_true, threshold = thr, threshold_corrected_df = thr_c,
                      share_above_threshold = share(thr, TRUE), share_below_zero = share(0, FALSE),
                      observed_share_above_threshold = if (is.finite(thr)) mean(r > thr) else NA_real_, observed_share_below_zero = mean(r < 0))
   list(summary = summ, sites = sp, sampling = samp)
+}
+
+# Sites used by dpu_diagnostics(): at least two complete site-protein pairs in every condition and two residual degrees of freedom.
+diagnostic_sites <- function(x) {
+  sp <- site_protein_correlation(x, min_df = 2)
+  S <- x$ptm$intensity; P <- x$ptm$protein_intensity[, colnames(S), drop = FALSE]
+  ok <- !is.na(S) & !is.na(P); cond <- as.character(groups_of(x, "ptm"))
+  per <- vapply(unique(cond), function(g) rowSums(ok[, cond == g, drop = FALSE]), numeric(nrow(S)))
+  if (is.null(dim(per))) per <- matrix(per, nrow = nrow(S))
+  pmin_cond <- stats::setNames(apply(per, 1, min), rownames(S))
+  sp$pairs_min_condition <- unname(pmin_cond[sp$feature_id])
+  sp[sp$pairs_min_condition >= 2, , drop = FALSE]
+}
+
+# Interval of the median effective correlation of a dataset. The proteins are resampled with replacement and the sites of a
+# protein are kept together, since they share its values. The internal seed is fixed and the user's random stream is restored.
+median_r_interval <- function(sp, n_boot = 500, level = 0.95) {
+  r <- sp$effective_correlation; prot <- as.character(sp$protein)
+  keep <- is.finite(r); r <- r[keep]; prot <- prot[keep]
+  if (length(r) < 10) return(c(NA_real_, NA_real_))
+  alone <- is.na(prot) | !nzchar(prot); prot[alone] <- paste0("site without protein ", which(alone))
+  idx <- split(seq_along(r), prot); m <- length(idx)
+  if (m < 10) return(c(NA_real_, NA_real_))
+  had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  if (had) old <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  on.exit(if (had) assign(".Random.seed", old, envir = globalenv()) else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) rm(".Random.seed", envir = globalenv()))
+  set.seed(20261214)
+  b <- vapply(seq_len(n_boot), function(i) stats::median(r[unlist(idx[sample.int(m, m, replace = TRUE)], use.names = FALSE)]), numeric(1))
+  unname(stats::quantile(b, c((1 - level) / 2, 1 - (1 - level) / 2)))
 }

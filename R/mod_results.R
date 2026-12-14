@@ -4,7 +4,7 @@ mod_results_ui <- function(id) {
     shiny::h3("Results"),
     shiny::fluidRow(
       shiny::column(2,
-        shiny::selectInput(ns("analysis"), "Analysis", c("PTM usage, corrected for protein (DPU)" = "ptm_DPU", "PTM abundance (DPA)" = "ptm_DPA", "Protein abundance (DPA)" = "protein_DPA")),
+        shiny::selectInput(ns("analysis"), "Analysis", c("PTM usage, corrected for protein (DPU)" = "ptm_DPU", "PTM abundance, not corrected for protein (DPA)" = "ptm_DPA", "Protein abundance (proteome)" = "protein_DPA")),
         shiny::uiOutput(ns("contrast_ui")),
         shiny::uiOutput(ns("method_ui"))),
       shiny::column(5, shiny::plotOutput(ns("volcano"), height = 520)),
@@ -15,7 +15,7 @@ mod_results_ui <- function(id) {
       shiny::column(4, shiny::plotOutput(ns("counts"), height = 300), shiny::plotOutput(ns("means"), height = 420)),
       shiny::column(4, shiny::h4("Agreement between methods"),
                     shiny::p(class = "step-help", "Significant features of the selected analysis and contrast, by combination of methods (UpSet plot: ",
-                             "each bar counts the features called by exactly the methods marked below it). Run two or three methods at the Statistics step to see it."),
+                             "each bar counts the significant features by exactly the methods marked below it). Run two or three methods at the Statistics step to see it."),
                     shiny::plotOutput(ns("overlap"), height = 330))
     ),
     shiny::h4("Significant features"), DT::DTOutput(ns("table")),
@@ -34,7 +34,7 @@ mod_results_server <- function(id, stats) {
       r <- s$res[s$res$analysis == input$analysis & s$res$contrast == input$contrast & s$res$method == input$method, ]
       meta <- if (input$analysis == "protein_DPA") s$x$protein$meta else s$x$ptm$meta
       cbind(r, meta[match(r$feature_id, meta$feature_id), setdiff(names(meta), "feature_id"), drop = FALSE]) })
-    titles <- c(ptm_DPU = "PTM usage (DPU)", ptm_DPA = "PTM abundance (DPA)", protein_DPA = "Protein abundance (DPA)")
+    titles <- c(ptm_DPU = "PTM usage (DPU)", ptm_DPA = "PTM abundance (DPA)", protein_DPA = "Protein abundance")
     output$volcano <- shiny::renderPlot({ s <- stats(); plot_volcano(sub(), s$fdr, s$min_log2fc, title = paste0(titles[input$analysis], ": ", input$contrast, " (", input$method, ")")) })
     output$hist    <- shiny::renderPlot(plot_pvalue_histogram(sub(), title = "Raw p-values"))
     output$fc <- shiny::renderPlot({ s <- stats(); shiny::req(input$analysis != "protein_DPA")
@@ -47,7 +47,7 @@ mod_results_server <- function(id, stats) {
       ct <- s$contrasts[s$contrasts$name == input$contrast, ]
       a <- if (input$analysis == "protein_DPA") "protein" else "ptm"
       plot_condition_means(s$x, sub(), ct$group1, ct$group2, a, s$fdr, s$min_log2fc,
-                           title = paste("Mean intensities,", c(protein_DPA = "proteins (DPA)", ptm_DPA = "PTM (DPA)", ptm_DPU = "PTM (usage calls)")[[input$analysis]])) })
+                           title = paste("Mean intensities,", c(protein_DPA = "proteins", ptm_DPA = "PTM (DPA)", ptm_DPU = "PTM (significant usage sites)")[[input$analysis]])) })
     output$counts <- shiny::renderPlot({ s <- stats(); plot_counts(s$res, s$fdr, s$min_log2fc, input$analysis) + ggplot2::labs(title = paste("Significant features,", titles[input$analysis])) })
     output$table <- DT::renderDT({ s <- stats(); d <- sub(); d <- d[!is.na(d$adj_pvalue) & d$adj_pvalue < s$fdr & abs(d$log2FC) >= s$min_log2fc, ]
       first <- intersect(c("label", "feature_id", "gene", "protein_ids", "residue", "position", "contrast", "log2FC", "se", "df", "ci_lo", "ci_hi", "statistic", "pvalue", "adj_pvalue"), names(d))

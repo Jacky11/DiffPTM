@@ -1,24 +1,24 @@
-#' Flags on usage (DPU) calls and summary per protein
+#' Flags on significant usage (DPU) sites and summary per protein
 #'
-#' A usage call is conditional on things that the p-value does not show. This function adds them
-#' to the usage results, so that they can be reported with every call:
+#' A significant usage site is conditional on things that the p-value does not show. This function adds them
+#' to the usage results, so that they can be reported with every significant site:
 #' * the **protein change** of the site (`protein_log2FC`, on the samples with both values). The
-#'   usage test assumes that a site follows its protein one to one; a call on a site whose protein
+#'   usage test assumes that a site follows its protein one to one; a significant site on a site whose protein
 #'   changes a lot (`large_protein_change`) depends most on this assumption (see
 #'   [usage_beta_check()]);
 #' * the **replication** behind the test: complete site-protein pairs per group and, for
 #'   experiments with several TMT mixtures, the number of mixtures in which the site has complete
 #'   pairs. A site quantified in a single mixture (`single_mixture`) is tested without replication
-#'   of the mixture: its calls are exploratory and are best reported separately from the sites
-#'   replicated across mixtures. `counts` gives, per contrast, the calls of the two classes and
-#'   the calls on the replicated sites when the Benjamini-Hochberg adjustment is recomputed over
+#'   of the mixture: its significant sites are exploratory and are best reported separately from the sites
+#'   replicated across mixtures. `counts` gives, per contrast, the significant sites of the two classes and
+#'   the significant sites on the replicated sites when the Benjamini-Hochberg adjustment is recomputed over
 #'   these sites only (`significant_replicated_readjusted`);
 #'   A test with fewer than three complete pairs in a group (`few_pairs`) estimates the site's
 #'   variance from very few values; with two samples per condition, every test is in this case;
-#' * the **protein** of each call. The unit of inference of the usage test is the site: the FDR
+#' * the **protein** of each significant site. The unit of inference of the usage test is the site: the FDR
 #'   applies to the list of sites of a contrast, not to the proteins that carry them, nor to
 #'   pathways or kinases. Sites of the same protein are not independent findings: the `proteins`
-#'   table gives, per protein and contrast, the sites tested and called, and a protein-level
+#'   table gives, per protein and contrast, the sites tested and significant, and a protein-level
 #'   screening test of "at least one site of this protein changes in usage": the Simes
 #'   combination of the p-values of its sites (`simes_pvalue`), adjusted over the proteins of the
 #'   contrast by Benjamini-Hochberg (`protein_adj_pvalue`). Use it for statements about proteins;
@@ -38,8 +38,8 @@
 #' @param x a `ptm_experiment` after [match_ptm_to_protein()].
 #' @param res tidy results from [run_methods()] or a method function, including `ptm_DPU` rows.
 #' @param contrasts contrasts used for `res`, see [make_contrasts()].
-#' @param fdr adjusted p-value threshold of a call.
-#' @param protein_change absolute protein log2 fold change above which a call is flagged as
+#' @param fdr adjusted p-value threshold of significance.
+#' @param protein_change absolute protein log2 fold change above which a significant site is flagged as
 #'   depending on the unit protein coefficient (default 1, a two-fold change).
 #' @return a list with three data frames: `sites` (one row per tested site, contrast and method),
 #'   `proteins` (one row per protein with at least one tested site, contrast and method, with

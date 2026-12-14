@@ -28,7 +28,7 @@
 #'   with a fixed internal seed that leaves the user's random stream unchanged). The factor 1/2
 #'   converts the log variance ratio to the log SD ratio;
 #' * `log_var_ratio_excess`: `V_obs - V_0` (close to 0, positive or negative, when the ratio is the
-#'   same for every site; checked in the DiffPTM benchmark, `review5_diagnostic_null.R`);
+#'   same for every site; checked in the benchmark of the accompanying article);
 #' * `rho_obs_pooled`: correlation of the site and protein residuals pooled over sites;
 #' * `replicates_per_group`: the median number of complete pairs per condition;
 #' * `effective_correlation_median`: the median over sites of the per-site effective correlation

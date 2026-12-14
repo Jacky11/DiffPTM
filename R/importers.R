@@ -492,17 +492,42 @@ expand_multiplicity <- function(m, meta, suffix = "___([123])$", quant_pattern, 
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
 
-#' Name, size and modification date of an input file, for the Methods paragraph
+#' Name, size, modification date and checksum of an input file, for the Methods paragraph and the settings record
 #' @param path file path (or anything else, which gives `NULL`).
 #' @param software software that produced it.
 #' @param name,size,modified override the values read from the file (the interface passes the
 #'   name, size and modification date of the file on the user's computer, as the uploaded copy
 #'   has another name and date).
-#' @return a one-row data frame, or `NULL`.
+#' @return a one-row data frame, or `NULL`. `checksum` identifies the content of the file
+#'   (see [file_checksum()]) and `checksum_algorithm` names the algorithm.
 #' @keywords internal
 file_source <- function(path, software = NA_character_, name = NULL, size = NULL, modified = NULL) {
   if (!is.character(path) || length(path) != 1 || !file.exists(path)) return(NULL)
+  ck <- file_checksum(path)
   data.frame(name = name %||% basename(path), size = size %||% file.size(path),
              modified = modified %||% file.mtime(path), software = software, imported = Sys.time(),
+             checksum_algorithm = ck[["algorithm"]], checksum = ck[["value"]],
              stringsAsFactors = FALSE)
+}
+
+#' Checksum of a file
+#'
+#' Returns the SHA-256 checksum of a file, so that an analysis can be tied to the exact input tables.
+#' It is computed with `tools::sha256sum()` (R >= 4.5) or with the `digest` package when one of them is
+#' available, and falls back to the MD5 checksum of `tools::md5sum()` otherwise. The algorithm is
+#' returned with the value.
+#'
+#' @param path path of one file.
+#' @return a named character vector with `algorithm` (`"SHA-256"` or `"MD5"`) and `value`
+#'   (`NA` when the file does not exist).
+#' @examples
+#' f <- tempfile(); writeLines("DiffPTM", f)
+#' file_checksum(f)
+#' @export
+file_checksum <- function(path) {
+  if (!is.character(path) || length(path) != 1 || is.na(path) || !file.exists(path)) return(c(algorithm = NA_character_, value = NA_character_))
+  sha <- tryCatch(get("sha256sum", envir = asNamespace("tools"), inherits = FALSE), error = function(e) NULL)
+  if (is.function(sha)) return(c(algorithm = "SHA-256", value = unname(sha(path))))
+  if (requireNamespace("digest", quietly = TRUE)) return(c(algorithm = "SHA-256", value = digest::digest(path, algo = "sha256", file = TRUE)))
+  c(algorithm = "MD5", value = unname(tools::md5sum(path)))
 }

@@ -124,7 +124,7 @@ mod_process_server <- function(id, annotated) {
       lab <- c(global_median = "global median centering", median = "per-condition median centering")
       shiny::div(class = if (isTRUE(d$case %in% c(2L, 3L))) "alert alert-warning" else "alert alert-info", style = "padding: 8px 10px; font-size: 0.9em;",
         shiny::strong("What your data say: "), d$message,
-        shiny::div(style = "margin-top: 4px;", shiny::em("A descriptive suggestion, not a validated choice: keep the centering of your analysis plan as the primary analysis; when a shift is found, the usage calls with the other centering are reported as a sensitivity analysis.")),
+        shiny::div(style = "margin-top: 4px;", shiny::em("A descriptive suggestion, not a validated choice: keep the centering of your analysis plan as the primary analysis; when a shift is found, the significant usage sites with the other centering are reported as a sensitivity analysis.")),
         if (!identical(input$norm, d$suggestion))
           shiny::div(style = "margin-top: 6px;", shiny::actionButton(session$ns("use_rec"), paste("Use", lab[[d$suggestion]]), class = "btn-sm")))
     })

@@ -1,23 +1,23 @@
-#' Robustness of usage calls to the unit protein coefficient
+#' Robustness of significant usage sites to the unit protein coefficient
 #'
 #' Every usage test of DiffPTM (and of MSstatsPTM and msqrob2PTM) assumes that, without a usage
 #' change, a site follows its protein one to one (`site change = beta x protein change` with
 #' `beta = 1`). When the true coefficient differs, the correction attributes `(beta - 1)` times
 #' the protein change to usage, and protein-driven sites with a large protein change become false
-#' usage calls. `beta` cannot be estimated per site from a few samples per condition, but the
-#' sensitivity of each call to it can be checked: the per-site paired single model (or any model
+#' significant usage sites. `beta` cannot be estimated per site from a few samples per condition, but the
+#' sensitivity of each significant site to it can be checked: the per-site paired single model (or any model
 #' of [method_limma()] selected through `...`) is refitted on `site - beta * protein` for each
-#' value of `beta`, and a call is reported as robust when it stays significant for all of them.
+#' value of `beta`, and a significant site is reported as robust when it stays significant for all of them.
 #' The protein change of each site is recovered from the two extreme fits.
 #'
 #' @param x a `ptm_experiment` after [match_ptm_to_protein()].
 #' @param contrasts contrasts, see [make_contrasts()].
 #' @param beta coefficients to check (default 0.8 and 1.2, a 20 % departure).
-#' @param fdr adjusted p-value threshold of a call.
+#' @param fdr adjusted p-value threshold of significance.
 #' @param ... passed to [method_limma()] (e.g. `blocking`, `pi0_method`).
 #' @return a data frame with one row per site and contrast: usage log2FC and adjusted p-value
-#'   at `beta = 1`, the protein log2 fold change, whether the site is called at each `beta`,
-#'   and `robust_to_beta` (called at `beta = 1` and at every value of `beta`).
+#'   at `beta = 1`, the protein log2 fold change, whether the site is significant at each `beta`,
+#'   and `robust_to_beta` (significant at `beta = 1` and at every value of `beta`).
 #' @examples
 #' sim <- simulate_ptm_features(n_rep = 3, n_proteins = 300, n_sites = 200, seed = 1)
 #' x <- match_ptm_to_protein(filter_min_observed(sim_to_experiment(sim), min_n = 2), "id")

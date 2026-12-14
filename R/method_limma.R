@@ -46,7 +46,7 @@
 #' Complete pairs: with the consensus correlation, a sample in which only the site or only
 #' the protein is quantified would still enter the fit, and the shared correlation would let
 #' this unpaired value inform the other component; in the benchmark this made the
-#' all-observation consensus fit (default of earlier development versions of DiffPTM) anti-conservative.
+#' all-observation consensus fit anti-conservative.
 #' `complete_pairs = TRUE` (default) sets unpaired values to `NA` before fitting the consensus
 #' model, so that only samples with both values enter. The per-site paired model ignores
 #' unpaired values by construction. The same restriction applies to the unpaired model
@@ -55,12 +55,28 @@
 #' variance understates its uncertainty (in the rat tissues of the DiffPTM article, 6 to 12 % of the
 #' p-values of null comparisons were below 0.05 for such sites, against 3 to 7 % on complete pairs).
 #'
+#' Unpaired model with corrected degrees of freedom (`blocking = "none_corrected"`): the estimate and the
+#' pooled variance are those of the unpaired model on complete pairs, and only the residual degrees of
+#' freedom given to this variance change. A variance pooled over a site and its protein is a sum of two
+#' chi-square variables with different scales when their variances differ, so that it has fewer than the
+#' \eqn{\nu_S + \nu_P} degrees of freedom that the model counts. They are replaced, for each site, by the
+#' Satterthwaite approximation
+#' \eqn{(\nu_S s_S^2 + \nu_P s_P^2)^2 / (\nu_S s_S^4 + \nu_P s_P^4)}, that is
+#' \eqn{\nu (1 + k)^2 / (1 + k^2)} with \eqn{k = s_S^2 / s_P^2} when both have \eqn{\nu} degrees of
+#' freedom. The two variances \eqn{s_S^2} and \eqn{s_P^2} come from separate fits of the site and of the
+#' protein values and, with `moderate = TRUE`, each is first moderated across sites. The pooled variance is
+#' then moderated with these degrees of freedom. The test remains unpaired: its variance ignores the
+#' covariance between a site and its protein, like that of the unpaired model. It requires site and protein
+#' values measured in the same samples, and is fitted on complete pairs.
+#'
 #' @inheritParams run_methods
 #' @param ... ignored (lets [run_methods()] pass method-specific arguments).
 #' @param robust passed to `limma::eBayes`.
-#' @param blocking `"auto"`, `"none"`, `"fixed"`, `"random"`. For the DPU model with sample
-#'   pairing, `"auto"` is the per-site paired model (`"fixed"`); for designs with a `subject`,
+#' @param blocking `"auto"`, `"none"`, `"fixed"`, `"random"`, `"none_corrected"`. For the DPU model with
+#'   sample pairing, `"auto"` is the per-site paired model (`"fixed"`); for designs with a `subject`,
 #'   `"auto"` picks `"fixed"` when every subject appears in every group and `"random"` otherwise.
+#'   `"none_corrected"` is the unpaired DPU model with degrees of freedom corrected for each site (see
+#'   Details); the abundance (DPA) analyses are then fitted as with `"none"`.
 #' @param min_obs_per_group minimal observed values per group for a contrast to be
 #'   reported.
 #' @param pair_by_sample see Details.
@@ -81,9 +97,11 @@
 #' @export
 method_limma <- function(x, contrasts, analyses = c("protein_DPA", "ptm_DPA", "ptm_DPU"),
                          pi0_method = "pounds", robust = TRUE,
-                         blocking = c("auto", "none", "fixed", "random"), min_obs_per_group = 2,
+                         blocking = c("auto", "none", "fixed", "random", "none_corrected"), min_obs_per_group = 2,
                          pair_by_sample = TRUE, weights = FALSE, moderate = TRUE, complete_pairs = TRUE, ...) {
   blocking <- match.arg(blocking)
+  correct_df <- blocking == "none_corrected"
+  if (correct_df) blocking <- "none"
   res <- list()
   if ("protein_DPA" %in% analyses && !is.null(x$protein)) {
     ann <- x$annotation$protein
@@ -105,6 +123,9 @@ method_limma <- function(x, contrasts, analyses = c("protein_DPA", "ptm_DPA", "p
     # forms that pool the site and protein residuals into one variance: the consensus model and the unpaired model
     pooled <- all(is.na(c(x$annotation$ptm$subject, x$annotation$protein$subject))) && setequal(colnames(S_dpu), colnames(P_dpu)) &&
       ((pair_by_sample && blocking == "random") || !pair_by_sample || blocking == "none")
+    if (correct_df && !(pooled && complete_pairs))
+      stop("blocking = \"none_corrected\" needs site and protein values measured in the same samples, without a ",
+           "`subject` column, and complete_pairs = TRUE.", call. = FALSE)
     if (complete_pairs && pooled) {
       Pa <- P_dpu[, colnames(S_dpu), drop = FALSE]; unpaired <- is.na(S_dpu) | is.na(Pa)
       S_dpu[unpaired] <- NA; Pa[unpaired] <- NA; P_dpu[, colnames(S_dpu)] <- Pa
@@ -126,8 +147,11 @@ method_limma <- function(x, contrasts, analyses = c("protein_DPA", "ptm_DPA", "p
     if (!all(is.na(mix))) mix <- paste(comp, mix, sep = "_")
     W <- if (weights && !is.null(x$ptm$n_features) && !is.null(x$ptm$protein_n_features))
       cbind(x$ptm$n_features, x$ptm$protein_n_features)
+    df_res <- if (correct_df) pooled_df_satterthwaite(
+      S_dpu, P_dpu, groups_of(x, "ptm"), groups_of(x, "protein"), x$annotation$ptm$mixture, x$annotation$protein$mixture,
+      if (!is.null(W)) x$ptm$n_features, if (!is.null(W)) x$ptm$protein_n_features, moderate = moderate, robust = robust)
     res$ptm_DPU <- fit_limma(M, stacked_group, subj, mixture = mix, weights = W, contrasts, dpu_blocking, robust, pi0_method,
-                             min_obs_per_group, analysis = "ptm_DPU", interaction = TRUE, moderate = moderate)
+                             min_obs_per_group, analysis = "ptm_DPU", interaction = TRUE, moderate = moderate, df_residual = df_res)
   }
   out <- do.call(rbind, res)
   if (is.null(out)) return(empty_result())
@@ -136,9 +160,36 @@ method_limma <- function(x, contrasts, analyses = c("protein_DPA", "ptm_DPA", "p
   out
 }
 
+#' Satterthwaite degrees of freedom of a variance pooled over a site and its protein
+#'
+#' The site values and the matched protein values are fitted separately (group design, with the mixture
+#' effect of each fraction when there is one). With residual variances \eqn{s_S^2} and \eqn{s_P^2} on
+#' \eqn{\nu_S} and \eqn{\nu_P} degrees of freedom, the pooled variance
+#' \eqn{(\nu_S s_S^2 + \nu_P s_P^2) / (\nu_S + \nu_P)} of the unpaired model has approximately
+#' \eqn{(\nu_S s_S^2 + \nu_P s_P^2)^2 / (\nu_S s_S^4 + \nu_P s_P^4)} degrees of freedom, between
+#' \eqn{\min(\nu_S, \nu_P)} and \eqn{\nu_S + \nu_P}. With `moderate = TRUE`, each variance is first
+#' moderated across sites (`limma::squeezeVar`), which stabilises their ratio.
+#' @return one value per row of `S` (`NA` where a variance cannot be estimated).
+#' @keywords internal
+pooled_df_satterthwaite <- function(S, P, group_s, group_p, mixture_s = NULL, mixture_p = NULL, weights_s = NULL, weights_p = NULL,
+                                    moderate = TRUE, robust = TRUE) {
+  one <- function(M, group, mixture, w) {
+    if (!is.null(w)) { w <- as.matrix(w); w[!is.finite(w) | w <= 0] <- 1 }
+    fit <- withCallingHandlers(limma::lmFit(M, make_design(factor(group), NULL, mixture), weights = w), warning = function(e) {
+      if (grepl("Partial NA coefficients", conditionMessage(e))) invokeRestart("muffleWarning") })
+    v <- fit$sigma^2; nu <- fit$df.residual; ok <- is.finite(v) & nu > 0; v[!ok] <- NA_real_
+    if (moderate && sum(ok) > 1) v[ok] <- limma::squeezeVar(v[ok], nu[ok], robust = robust)$var.post
+    list(v = v, nu = nu)
+  }
+  a <- one(S, group_s, mixture_s, weights_s); b <- one(P, group_p, mixture_p, weights_p)
+  df <- (a$nu * a$v + b$nu * b$v)^2 / (a$nu * a$v^2 + b$nu * b$v^2)
+  df[!is.finite(df)] <- NA_real_
+  df
+}
+
 #' @keywords internal
 fit_limma <- function(M, group, subject, mixture = NULL, weights = NULL, contrasts, blocking, robust, pi0_method,
-                      min_obs_per_group, analysis, interaction = FALSE, moderate = TRUE) {
+                      min_obs_per_group, analysis, interaction = FALSE, moderate = TRUE, df_residual = NULL) {
   group <- factor(group)
   use_subject <- !is.null(subject) && !all(is.na(subject)) && blocking != "none"
   if (use_subject && blocking == "auto") {
@@ -181,6 +232,8 @@ fit_limma <- function(M, group, subject, mixture = NULL, weights = NULL, contras
   # design (limma::contrastAsCoef), which gives exact per-feature standard errors.
   # moderated (eBayes) or ordinary statistics from a fitted MArrayLM object
   stats_of <- function(fit) {
+    # degrees of freedom of the residual variance given by the caller (unpaired model with corrected degrees of freedom)
+    if (!is.null(df_residual)) { i <- is.finite(df_residual) & fit$df.residual > 0; fit$df.residual[i] <- df_residual[i] }
     if (moderate) {
       fit <- limma::eBayes(fit, robust = robust)
       list(est = fit$coefficients, t = fit$t, p = fit$p.value, se = sqrt(fit$s2.post) * fit$stdev.unscaled,

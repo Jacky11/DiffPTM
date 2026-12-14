@@ -5,21 +5,21 @@
 #' every site, and a shift that it removes is lost. No analysis of one experiment can tell a
 #' technical shift from a global biological change. This function therefore repeats the usage
 #' (DPU) analysis of the single model with the *other* centering (per-condition median centering
-#' if the data were centred globally, and the reverse) and reports, per contrast, how many calls
+#' if the data were centred globally, and the reverse) and reports, per contrast, how many significant sites
 #' are common to the two centerings. The other centering differs from the chosen one by one
 #' offset per sample and assay, stored by [normalise()]; the offsets are applied to the processed
 #' data, so that filtering, imputation, site collapsing and matching are unchanged.
 #'
-#' This is a sensitivity analysis, not a choice between the centerings: calls that do not depend
+#' This is a sensitivity analysis, not a choice between the centerings: significant sites that do not depend
 #' on the centering can be reported as such, the others are conditional on the reference scale.
 #'
 #' @param x a `ptm_experiment` normalised with [normalise()] (`"global_median"` or `"median"`) and
 #'   matched with [match_ptm_to_protein()].
 #' @param contrasts contrasts, see [make_contrasts()].
-#' @param fdr adjusted p-value threshold of a call.
+#' @param fdr adjusted p-value threshold of significance.
 #' @param ... arguments passed to [method_limma()] for both fits (e.g. `blocking`, `pi0_method`).
 #' @return a list with `summary` (one row per contrast: the two centerings, the median change of
-#'   the usage estimates between them, and the calls with each centering and with both), `sites`
+#'   the usage estimates between them, and the significant sites with each centering and with both), `sites`
 #'   (one row per tested site and contrast, with the estimate and adjusted p-value under each
 #'   centering and `robust_to_centring`), `centring` and `other`.
 #' @examples

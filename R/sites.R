@@ -53,7 +53,7 @@ make_site_key <- function(meta, sep = ";") {
 #'
 #' All peptidoforms carrying the same *set* of modification sites on the same protein get
 #' the same `multisite_key`, regardless of missed cleavages or additional variable
-#' modifications. The key is added to `meta`; call [collapse_to_sites()] with
+#' modifications. The key is added to `meta`; use [collapse_to_sites()] with
 #' `site_key = x$ptm$meta$multisite_key` to aggregate.
 #'
 #' @param x a `ptm_experiment`.

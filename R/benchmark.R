@@ -2,7 +2,7 @@
 #'
 #' Generates a `ptm_experiment` for benchmarking the DPA / DPU methods. Each PTM feature
 #' belongs to one protein; its log2 intensity is the protein log2 intensity plus an offset
-#' plus a site-specific usage effect, so the four classical situations are covered with
+#' plus a site-specific usage effect, so the four usual situations are covered with
 #' known labels:
 #'
 #' | class | protein changes | PTM changes | DPA truth | DPU truth |
@@ -153,10 +153,10 @@ roc_metrics <- function(p, positive) {
 
 #' Evaluate method results against a truth table
 #'
-#' Every feature of the truth table counts: a feature an method did not test (filtered,
-#' too many missing values, no parent protein) is "not called" and ranked last, so methods
-#' that test fewer features are not favoured. Set `universe = "tested"` for the
-#' tested-only definition used in earlier versions.
+#' Every feature of the truth table counts: a feature a method did not test (filtered,
+#' too many missing values, no parent protein) is "not significant" and ranked last, so methods
+#' that test fewer features are not favoured. Set `universe = "tested"` to count only the
+#' features that a method tested.
 #'
 #' @param res tidy results from [run_methods()].
 #' @param truth data.frame with columns `analysis`, `feature_id`, `positive` (0/1),
@@ -213,11 +213,11 @@ evaluate_against_truth <- function(res, truth, fdr = c(0.01, 0.05), by_contrast 
   out
 }
 
-#' Call rate per truth class
+#' Rate of significant features per truth class
 #'
 #' For each method x analysis x nominal FDR and each truth class (`null`,
-#' `protein_driven`, `usage_driven`, `compensated`), the fraction of features called.
-#' For DPU, `protein_driven` sites are nulls: their call rate is the error that protein
+#' `protein_driven`, `usage_driven`, `compensated`), the fraction of significant features.
+#' For DPU, `protein_driven` sites are nulls: their rate of significant features is the error that protein
 #' correction is meant to remove; `compensated` sites are positives that abundance tests
 #' cannot see.
 #' @inheritParams evaluate_against_truth
