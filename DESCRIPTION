@@ -30,11 +30,13 @@ Imports:
     openxlsx,
     shiny (>= 1.7),
     stats,
+    tools,
     utils
 Suggests:
     AhoCorasickTrie,
     Biostrings,
     cp4p,
+    digest,
     ggdendro,
     markdown,
     readxl,

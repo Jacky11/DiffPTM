@@ -85,15 +85,17 @@ x <- new_ptm_experiment(prot, ptm, annotation = list(protein = ann, ptm = ann)) 
   match_ptm_to_protein("id")
 
 dpu_diagnostics(x)                      # which pairing do the data support?
+pairing_map(x)                          # which PTM sample is paired with which proteome sample
 pairing_advice(x)$advice                # effective correlation; does pairing gain power here?
 ctr <- make_contrasts(x)
 res <- run_methods(x, ctr, methods = "limma")
 head(res[res$analysis == "ptm_DPU", ])  # usage = site minus protein
-usage_beta_check(x, ctr)                # calls sensitive to the unit protein coefficient
-usage_summary(x, res, ctr)$counts       # flags on the calls; protein-level test in $proteins
-centring_sensitivity(x, ctr)$summary    # calls that remain with the other centering
+usage_beta_check(x, ctr)                # significant sites sensitive to the unit protein coefficient
+usage_summary(x, res, ctr)$counts       # flags on the significant sites; protein-level test in $proteins
+centring_sensitivity(x, ctr)$summary    # significant sites that remain with the other centering
 write_results_xlsx(x, res, "results.xlsx")
 cat(methods_paragraph(x, "limma"))
+analysis_settings(x, res)               # the same settings, one row each, for a program
 ```
 
 To compare the three model forms (requires MSstatsPTM and msqrob2):
@@ -118,7 +120,9 @@ software are in `inst/extdata/formats/`.
   is paired with its protein sample by sample (`blocking = "auto"`: the *per-site* paired model,
   equivalent to limma on the within-sample site-minus-protein differences). The consensus model
   (`blocking = "random"`) gains degrees of freedom but assumes that sites and proteins vary alike;
-  `dpu_diagnostics()` reports when that holds.
+  `dpu_diagnostics()` reports when that holds. The unpaired model (`blocking = "none"`) ignores the
+  pairing, and `blocking = "none_corrected"` gives its pooled variance the degrees of freedom that it has
+  when the site and protein variances differ (Satterthwaite approximation for each site).
 * **Normalisation.** Each assay is centred on the global median of all samples
   (`method = "global_median"`), which assumes that the bulk of the features does not change
   between conditions. Per-condition centring (`method = "median"`) keeps a global shift between
@@ -126,15 +130,22 @@ software are in `inst/extdata/formats/`.
   `normalisation_diagnostics(x)`, run before `normalise()`, suggests one; it is a diagnostic, not a
   validated decision, and a shift of the whole enriched fraction cannot be attributed to loading or
   to biology without independent controls. Choose the centring before the analysis when you can;
-  `centring_sensitivity()` gives the usage calls with the other centring (the interface runs it
+  `centring_sensitivity()` gives the significant usage sites with the other centring (the interface runs it
   whenever the diagnostic finds a shift).
 * **Missing values.** Tests use the observed values; imputation is optional.
 * **Unit protein coefficient.** Every usage test assumes that, without a usage change, a site
-  follows its protein one to one; `usage_beta_check()` flags calls that depend on it.
-* **What to report with a usage call.** `usage_summary()` adds to every usage test the protein
+  follows its protein one to one; `usage_beta_check()` flags significant sites that depend on it.
+* **What to report with a significant usage site.** `usage_summary()` adds to every usage test the protein
   change, the number of complete site-protein pairs and, for several TMT mixtures, whether the
   site was quantified in a single mixture; it flags tests that rest on fewer than three complete
   pairs in a condition. The Excel workbook contains these tables.
+* **Traceability.** The workbook also holds a sheet `settings`, written by `analysis_settings()`:
+  software versions, input files with their size, date and SHA-256 checksum (`file_checksum()`),
+  processing steps, design, model, contrasts and pairing diagnostic, one row per setting. The
+  prior degrees of freedom used by `pairing_advice()` are estimated from the data and are reported
+  there (`prior_df_per_site`). The record states the design and the contrast of the usage model, the
+  values used and the moderation, and the sheet `pairing_map` (`pairing_map()`) lists the sample
+  pairs on which the paired models rest.
 * **Unit of inference.** The FDR applies to sites, not to the proteins, pathways or kinases behind
   them. For statements about proteins, `usage_summary()$proteins` gives a protein-level test
   (`protein_adj_pvalue`: Simes combination of the site p-values, adjusted over proteins).
