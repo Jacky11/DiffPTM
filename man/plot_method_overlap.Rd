@@ -2,7 +2,7 @@
 % Please edit documentation in R/concordance.R
 \name{plot_method_overlap}
 \alias{plot_method_overlap}
-\title{UpSet plot of the features called by each combination of methods}
+\title{UpSet plot of the significant features by each combination of methods}
 \usage{
 plot_method_overlap(
   res,
@@ -12,7 +12,7 @@ plot_method_overlap(
   contrast = NULL,
   title = NULL,
   subtitle =
-    "Features significant with exactly the marked methods; (n) = calls per method"
+    "Features significant with exactly the marked methods; (n) = significant features per method"
 )
 }
 \arguments{
@@ -32,5 +32,5 @@ a ggplot object, or \code{NULL} when fewer than two methods were run.
 \description{
 Bars give the number of features significant with exactly the methods marked by the dots below
 (an UpSet plot, which reads like a Venn diagram for any number of methods); the number of
-features called by each method is given next to its name.
+significant features by each method is given next to its name.
 }

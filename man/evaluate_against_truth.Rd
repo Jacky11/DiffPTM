@@ -41,8 +41,8 @@ nulls.
 }
 }
 \description{
-Every feature of the truth table counts: a feature an method did not test (filtered,
-too many missing values, no parent protein) is "not called" and ranked last, so methods
-that test fewer features are not favoured. Set \code{universe = "tested"} for the
-tested-only definition used in earlier versions.
+Every feature of the truth table counts: a feature a method did not test (filtered,
+too many missing values, no parent protein) is "not significant" and ranked last, so methods
+that test fewer features are not favoured. Set \code{universe = "tested"} to count only the
+features that a method tested.
 }

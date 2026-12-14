@@ -2,7 +2,7 @@
 % Please edit documentation in R/concordance.R
 \name{consensus_calls}
 \alias{consensus_calls}
-\title{Consensus calls: features significant in at least \code{min_methods} methods}
+\title{Consensus features: features significant in at least \code{min_methods} methods}
 \usage{
 consensus_calls(res, fdr = 0.01, min_log2fc = 1, min_methods = 2)
 }
@@ -14,5 +14,5 @@ consensus_calls(res, fdr = 0.01, min_log2fc = 1, min_methods = 2)
 \item{min_methods}{minimal number of methods calling the feature.}
 }
 \description{
-Consensus calls: features significant in at least \code{min_methods} methods
+Consensus features: features significant in at least \code{min_methods} methods
 }

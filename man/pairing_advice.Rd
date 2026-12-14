@@ -15,12 +15,16 @@ pairing_advice(x, diagnostics = NULL, alpha = 0.001)
 sites, the Benjamini-Hochberg procedure at 5 \% typically accepts p-values between 0.01 and 0.001.}
 }
 \value{
-a one-row data frame: \code{effective_correlation}, \code{pairing_threshold}, \code{unpaired_variance_ratio}
+a one-row data frame: \code{effective_correlation}, \code{effective_correlation_lower} and
+\code{effective_correlation_upper} (95 \% interval of this median), \code{pairing_threshold},
+\code{pairing_threshold_corrected_df}, \code{p_value_cutoff} (the value of
+\code{alpha} at which the threshold is computed), \code{unpaired_variance_ratio}
 (\eqn{1/(1 - r)}, the factor by which a model without pairing misstates the variance),
 \code{variance_ratio} (median ratio of the site to the protein residual variance), \code{unpaired_df_overstatement}
 (\eqn{2 (1 + k^2)/(1 + k)^2}, 1 when site and protein vary alike and up to 2),
-\code{replicates_per_group}, \code{residual_df}, \code{prior_df_per_site}, \code{pairing} (\code{"gains power"}, \code{"costs power"}, \code{"neutral"}
-when \eqn{r} is within 0.05 of the threshold, or \code{"needed"} when \eqn{r < 0}) and \code{advice}, a short
+\code{replicates_per_group}, \code{residual_df}, \code{prior_df_per_site}, \code{pairing} (\code{"gains power"} above the threshold,
+\code{"neutral"} when \eqn{r} is within 0.05 of it or between the two thresholds, \code{"costs power"} below both, or
+\code{"needed"} when \eqn{r < 0}) and \code{advice}, a short
 text for the report.
 }
 \description{
@@ -44,8 +48,15 @@ variances. An unpaired model has twice these residual degrees of freedom. Pairin
 unpaired model when \eqn{r > r^*}.
 }
 
+The user chooses none of these inputs. They are read from the data by \code{\link[=dpu_diagnostics]{dpu_diagnostics()}}: \eqn{r} is the
+median of the per-site estimates, \eqn{\nu} the median residual degrees of freedom of the per-site model
+over the tested sites, and \eqn{d_0} the prior degrees of freedom that \code{limma::squeezeVar()} estimates from
+the residual variances of the within-sample differences of all these sites (\code{prior_df_per_site}). A large
+\eqn{d_0} means that the sites have similar variances, so that moderation is strong and the threshold low.
+An infinite estimate gives a threshold of 0. Only \code{alpha} is set by the user (0.001 by default).
+
 The threshold is indicative: it compares the two models on complete pairs, at one p-value level.
-It is also an upper bound of what pairing costs. An unpaired model that pools the site and protein
+The first threshold is also an upper bound of what pairing costs, which is why a second threshold is given. An unpaired model that pools the site and protein
 residuals into one variance is credited with \eqn{2\nu} degrees of freedom, which is right only when
 the site and its protein have the same variance. When their ratio is \eqn{k}, the pooled variance has
 about \eqn{\nu (1 + k)^2/(1 + k^2)} degrees of freedom (Satterthwaite), fewer than \eqn{2\nu}, and the
@@ -56,11 +67,38 @@ the unpaired model overstates its degrees of freedom at the median variance rati
 The function describes the design; it does not change the model that is fitted, and it is not a
 model-selection rule: a form chosen on the data that are then tested makes the error rate conditional
 on that choice. The per-site paired model is the analysis whose error rate does not depend on these
-quantities; the threshold tells what it costs or gains in sites called. When \eqn{r} is below the
-threshold with three or four complete pairs per condition, the advice states the two options of the
-article: the per-site model when the error rate must be the one announced, or the unpaired model on
-complete pairs when sensitivity comes first, at a stricter nominal level because its actual error rate
-was about twice its nominal FDR in the simulations and in comparisons without expected change.
+quantities; the threshold tells what it costs or gains in significant sites.
+
+The advice follows the suggestions of the article. The two thresholds described below define three situations.
+Above the first threshold, pairing gains power (\code{pairing = "gains power"}). Between the two thresholds, pairing
+is no longer expected to cost power once the degrees of freedom of the unpaired model are corrected
+(\code{"neutral"}). Below both, pairing costs power (\code{"costs power"}). A median within 0.05 of the first threshold is
+also reported as \code{"neutral"}, unless it lies below the second threshold. A median within 0.05 of the second
+threshold is noted as uncertain in its place, without changing the suggestion, and a median within 0.05 of zero
+is noted as possibly reflecting sites that follow only part of the variation of their protein (see
+\code{\link[=usage_beta_check]{usage_beta_check()}}). The per-site model is suggested in the
+first two situations. Below both
+thresholds with four or more complete pairs per condition, it states the trade-off: the per-site model when
+the nominal level must describe the error rate (calibration first), against the per-site model at a higher
+nominal FDR or the unpaired model with degrees of freedom corrected for each site (\code{blocking = "none_corrected"}
+of \code{\link[=method_limma]{method_limma()}}), which found a few more true changes in the simulations of the article (sensitivity first). Below both thresholds with three complete pairs,
+it states the same trade-off, suggests presenting the significant sites of the corrected unpaired model as
+candidates to validate, and suggests a fourth replicate for a planned experiment. The text states the p-value cutoff at
+which the threshold is computed and the medians of the complete pairs and of the residual degrees of freedom on
+which it rests.
+
+The median of the effective correlation is an estimate. Its 95 \% interval is obtained by resampling the
+proteins with replacement (500 draws, the sites of a protein being kept together, with a fixed internal seed
+that leaves the user's random stream unchanged). It is returned in \code{effective_correlation_lower} and
+\code{effective_correlation_upper}, and quoted in the advice. It is not available when only \code{diagnostics} is given.
+
+The threshold of the article (Eq. 10) credits the unpaired model with twice the residual degrees of
+freedom of the per-site model, which holds when a site and its protein have the same variance. When
+they differ, a pooled variance has fewer degrees of freedom (Eq. 11), and the threshold is lower.
+\code{pairing_threshold_corrected_df} is the threshold computed with these degrees of freedom at the
+median variance ratio of the dataset: it compares the per-site model with an unpaired test whose
+degrees of freedom are corrected. Between the two thresholds, the unpaired model is expected to report
+more sites than the per-site model mainly because it overstates its degrees of freedom.
 }
 \examples{
 sim <- simulate_ptm_features(n_rep = 3, n_proteins = 300, n_sites = 200, seed = 1)

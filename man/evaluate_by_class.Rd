@@ -2,7 +2,7 @@
 % Please edit documentation in R/benchmark.R
 \name{evaluate_by_class}
 \alias{evaluate_by_class}
-\title{Call rate per truth class}
+\title{Rate of significant features per truth class}
 \usage{
 evaluate_by_class(res, truth, fdr = c(0.01, 0.05))
 }
@@ -17,8 +17,8 @@ contrast, e.g. spike-in designs).}
 }
 \description{
 For each method x analysis x nominal FDR and each truth class (\code{null},
-\code{protein_driven}, \code{usage_driven}, \code{compensated}), the fraction of features called.
-For DPU, \code{protein_driven} sites are nulls: their call rate is the error that protein
+\code{protein_driven}, \code{usage_driven}, \code{compensated}), the fraction of significant features.
+For DPU, \code{protein_driven} sites are nulls: their rate of significant features is the error that protein
 correction is meant to remove; \code{compensated} sites are positives that abundance tests
 cannot see.
 }

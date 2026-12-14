@@ -2,7 +2,7 @@
 % Please edit documentation in R/importers.R
 \name{file_source}
 \alias{file_source}
-\title{Name, size and modification date of an input file, for the Methods paragraph}
+\title{Name, size, modification date and checksum of an input file, for the Methods paragraph and the settings record}
 \usage{
 file_source(
   path,
@@ -22,9 +22,10 @@ name, size and modification date of the file on the user's computer, as the uplo
 has another name and date).}
 }
 \value{
-a one-row data frame, or \code{NULL}.
+a one-row data frame, or \code{NULL}. \code{checksum} identifies the content of the file
+(see \code{\link[=file_checksum]{file_checksum()}}) and \code{checksum_algorithm} names the algorithm.
 }
 \description{
-Name, size and modification date of an input file, for the Methods paragraph
+Name, size, modification date and checksum of an input file, for the Methods paragraph and the settings record
 }
 \keyword{internal}

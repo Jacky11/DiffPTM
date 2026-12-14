@@ -16,8 +16,9 @@ effective_correlation_spread(x, diagnostics = NULL, alpha = 0.001, n_sim = 20)
 \item{n_sim}{Number of simulated estimates per site for the sampling spread.}
 }
 \value{
-A list: \code{summary}, a one-row data frame (\code{sites}, \code{median}, \code{q25}, \code{q75}, \code{sd_estimates},
-\code{sd_sampling}, \code{sd_true}, \code{threshold}, \code{share_above_threshold}, \code{share_below_zero},
+A list: \code{summary}, a one-row data frame (\code{sites}, \code{median}, \code{median_lower} and \code{median_upper} (95 \% interval of
+the median, obtained by resampling proteins as in \code{\link[=pairing_advice]{pairing_advice()}}), \code{q25}, \code{q75}, \code{sd_estimates},
+\code{sd_sampling}, \code{sd_true}, \code{threshold}, \code{threshold_corrected_df}, \code{share_above_threshold}, \code{share_below_zero},
 \code{observed_share_above_threshold}, \code{observed_share_below_zero}); \code{sites}, the per-site estimates of
 \code{\link[=site_protein_correlation]{site_protein_correlation()}} for these sites, with \code{pairs_min_condition} (fewest complete pairs in a condition);
 \code{sampling}, the simulated estimates.

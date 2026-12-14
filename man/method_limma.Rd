@@ -10,7 +10,7 @@ method_limma(
   analyses = c("protein_DPA", "ptm_DPA", "ptm_DPU"),
   pi0_method = "pounds",
   robust = TRUE,
-  blocking = c("auto", "none", "fixed", "random"),
+  blocking = c("auto", "none", "fixed", "random", "none_corrected"),
   min_obs_per_group = 2,
   pair_by_sample = TRUE,
   weights = FALSE,
@@ -31,9 +31,11 @@ return their own adjusted p-values, re-adjusted only if \code{readjust = TRUE}).
 
 \item{robust}{passed to \code{limma::eBayes}.}
 
-\item{blocking}{\code{"auto"}, \code{"none"}, \code{"fixed"}, \code{"random"}. For the DPU model with sample
-pairing, \code{"auto"} is the per-site paired model (\code{"fixed"}); for designs with a \code{subject},
-\code{"auto"} picks \code{"fixed"} when every subject appears in every group and \code{"random"} otherwise.}
+\item{blocking}{\code{"auto"}, \code{"none"}, \code{"fixed"}, \code{"random"}, \code{"none_corrected"}. For the DPU model with
+sample pairing, \code{"auto"} is the per-site paired model (\code{"fixed"}); for designs with a \code{subject},
+\code{"auto"} picks \code{"fixed"} when every subject appears in every group and \code{"random"} otherwise.
+\code{"none_corrected"} is the unpaired DPU model with degrees of freedom corrected for each site (see
+Details); the abundance (DPA) analyses are then fitted as with \code{"none"}.}
 
 \item{min_obs_per_group}{minimal observed values per group for a contrast to be
 reported.}
@@ -109,7 +111,7 @@ replicates per group when they hold.
 Complete pairs: with the consensus correlation, a sample in which only the site or only
 the protein is quantified would still enter the fit, and the shared correlation would let
 this unpaired value inform the other component; in the benchmark this made the
-all-observation consensus fit (default of earlier development versions of DiffPTM) anti-conservative.
+all-observation consensus fit anti-conservative.
 \code{complete_pairs = TRUE} (default) sets unpaired values to \code{NA} before fitting the consensus
 model, so that only samples with both values enter. The per-site paired model ignores
 unpaired values by construction. The same restriction applies to the unpaired model
@@ -117,4 +119,18 @@ unpaired values by construction. The same restriction applies to the unpaired mo
 into one variance: when a site has fewer values than its protein and a larger variance, the pooled
 variance understates its uncertainty (in the rat tissues of the DiffPTM article, 6 to 12 \% of the
 p-values of null comparisons were below 0.05 for such sites, against 3 to 7 \% on complete pairs).
+
+Unpaired model with corrected degrees of freedom (\code{blocking = "none_corrected"}): the estimate and the
+pooled variance are those of the unpaired model on complete pairs, and only the residual degrees of
+freedom given to this variance change. A variance pooled over a site and its protein is a sum of two
+chi-square variables with different scales when their variances differ, so that it has fewer than the
+\eqn{\nu_S + \nu_P} degrees of freedom that the model counts. They are replaced, for each site, by the
+Satterthwaite approximation
+\eqn{(\nu_S s_S^2 + \nu_P s_P^2)^2 / (\nu_S s_S^4 + \nu_P s_P^4)}, that is
+\eqn{\nu (1 + k)^2 / (1 + k^2)} with \eqn{k = s_S^2 / s_P^2} when both have \eqn{\nu} degrees of
+freedom. The two variances \eqn{s_S^2} and \eqn{s_P^2} come from separate fits of the site and of the
+protein values and, with \code{moderate = TRUE}, each is first moderated across sites. The pooled variance is
+then moderated with these degrees of freedom. The test remains unpaired: its variance ignores the
+covariance between a site and its protein, like that of the unpaired model. It requires site and protein
+values measured in the same samples, and is fitted on complete pairs.
 }

@@ -16,7 +16,7 @@ a ggplot object.
 }
 \description{
 Histogram of the per-site effective correlation (see \code{\link[=effective_correlation_spread]{effective_correlation_spread()}}), with its median, the
-pairing threshold \eqn{r^*} of \code{\link[=pairing_advice]{pairing_advice()}}, and the distribution expected from sampling error alone if every
+pairing threshold \eqn{r^*} of \code{\link[=pairing_advice]{pairing_advice()}}, the threshold with corrected degrees of freedom when it differs, and the distribution expected from sampling error alone if every
 site had the median value (dashed line). A spread wider than this line means that the effective correlation
 differs between sites.
 }

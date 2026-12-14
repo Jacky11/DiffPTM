@@ -16,6 +16,6 @@ row per site; Spectronaut \code{PTM.CollapseKey} encodes \code{P12345_S123_M1}).
 \description{
 All peptidoforms carrying the same \emph{set} of modification sites on the same protein get
 the same \code{multisite_key}, regardless of missed cleavages or additional variable
-modifications. The key is added to \code{meta}; call \code{\link[=collapse_to_sites]{collapse_to_sites()}} with
+modifications. The key is added to \code{meta}; use \code{\link[=collapse_to_sites]{collapse_to_sites()}} with
 \code{site_key = x$ptm$meta$multisite_key} to aggregate.
 }

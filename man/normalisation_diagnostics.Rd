@@ -31,7 +31,7 @@ change the results).}
 }
 \value{
 a list with \code{table} (one row per assay and compared pair of groups), \code{suggestion} (\code{"global_median"}
-or \code{"median"}; also returned as \code{recommendation}, its name in earlier versions), \code{case} (1, 2 or 3, see above)
+or \code{"median"}), \code{case} (1, 2 or 3, see above)
 and \code{message} (plain-language explanation).
 }
 \description{

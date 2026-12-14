@@ -18,7 +18,8 @@ methods_paragraph(
 \item{methods}{methods used (for citations).}
 
 \item{blocking}{the \code{blocking} option of the usage analysis (\code{"auto"}, the per-site paired
-model, by default; \code{"random"} for the consensus single model; \code{"none"} for the unpaired one).}
+model, by default; \code{"random"} for the consensus single model; \code{"none"} for the unpaired one;
+\code{"none_corrected"} for the unpaired one with degrees of freedom corrected for each site).}
 
 \item{references}{append the full references cited in the paragraph.}
 
