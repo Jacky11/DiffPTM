@@ -37,7 +37,7 @@ fractions do not come from the same samples.
 
 Every usage test assumes that, without a usage change, a site follows its protein one to one.
 `usage_beta_check()` refits the usage model with the protein term scaled by 0.8 and 1.2 and
-flags the calls that do not survive; calls on sites whose protein changes strongly are the
+flags the significant sites that do not survive; significant sites whose protein changes strongly are the
 least robust and are worth confirming by another method. Normalisation sets the reference of
 usage: the default global centring removes a between-condition shift of the enriched fraction,
 which is right when loading is not controlled but removes a genuine global change of
@@ -66,7 +66,7 @@ vignettes *DiffPTM with MaxQuant*, *... with Spectronaut*, *... with Proteome Di
 Intensities are expected raw (the app applies log2). Untick *Intensities are raw* for tables
 already on the log2 scale (FragPipe TMT-Integrator); the app warns when the scale looks wrong.
 
-*Load example dataset* loads a simulated label-free experiment (1,500 proteins, 800
+*Load example dataset* loads a simulated label-free experiment with variances close to those of real datasets (1,500 proteins, 800
 phosphosites, two conditions with four samples each) with its design, to try the interface.
 
 ## 2. Design
@@ -95,7 +95,10 @@ to MaxQuant, Spectronaut and DIA-NN exports alike; the page says in plain words 
 
 Each table lists the **run** (column of the imported file), the **sample** name and the
 **condition**; double-click a cell to change it (an empty condition means the run is not used).
-A summary gives the number of proteome, PTM and paired samples per condition. Click
+A summary gives the number of proteome, PTM and paired samples per condition, and the
+*Pairing map* lists which PTM run is paired with which proteome run (`pairing_map()`), with a
+warning when samples are unpaired, when the conditions of a pair differ or when a sample name is
+repeated: a wrong pairing is not detected by the tests. Click
 **Apply design** when it is right. *Advanced options*: renaming in bulk with a regular expression,
 reading conditions from other parts of the names, a second factor and a subject, and the upload
 of an annotation table (`run` or `sample`, `condition`, optional `factor`, `subject`, `mixture`).
@@ -159,7 +162,7 @@ For the selected analysis, contrast and method: a volcano plot labelled with gen
 the raw p-value histogram (flat with a peak near 0 when the test is well calibrated), the
 PTM-vs-protein fold-change plot (points off the diagonal change in usage), the number of
 significant features per contrast and method, the agreement between methods as an UpSet plot
-(each bar counts the features called by exactly the methods marked below it), the table of
+(each bar counts the significant features by exactly the methods marked below it), the table of
 significant features and the detection-discordance table (PTM features observed in samples
 where their protein was not quantified, which no quantitative test can use).
 
