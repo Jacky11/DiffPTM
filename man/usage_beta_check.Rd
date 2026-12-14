@@ -2,7 +2,7 @@
 % Please edit documentation in R/beta_check.R
 \name{usage_beta_check}
 \alias{usage_beta_check}
-\title{Robustness of usage calls to the unit protein coefficient}
+\title{Robustness of significant usage sites to the unit protein coefficient}
 \usage{
 usage_beta_check(x, contrasts, beta = c(0.8, 1.2), fdr = 0.05, ...)
 }
@@ -13,24 +13,24 @@ usage_beta_check(x, contrasts, beta = c(0.8, 1.2), fdr = 0.05, ...)
 
 \item{beta}{coefficients to check (default 0.8 and 1.2, a 20 \% departure).}
 
-\item{fdr}{adjusted p-value threshold of a call.}
+\item{fdr}{adjusted p-value threshold of significance.}
 
 \item{...}{passed to \code{\link[=method_limma]{method_limma()}} (e.g. \code{blocking}, \code{pi0_method}).}
 }
 \value{
 a data frame with one row per site and contrast: usage log2FC and adjusted p-value
-at \code{beta = 1}, the protein log2 fold change, whether the site is called at each \code{beta},
-and \code{robust_to_beta} (called at \code{beta = 1} and at every value of \code{beta}).
+at \code{beta = 1}, the protein log2 fold change, whether the site is significant at each \code{beta},
+and \code{robust_to_beta} (significant at \code{beta = 1} and at every value of \code{beta}).
 }
 \description{
 Every usage test of DiffPTM (and of MSstatsPTM and msqrob2PTM) assumes that, without a usage
 change, a site follows its protein one to one (\verb{site change = beta x protein change} with
 \code{beta = 1}). When the true coefficient differs, the correction attributes \code{(beta - 1)} times
 the protein change to usage, and protein-driven sites with a large protein change become false
-usage calls. \code{beta} cannot be estimated per site from a few samples per condition, but the
-sensitivity of each call to it can be checked: the per-site paired single model (or any model
+significant usage sites. \code{beta} cannot be estimated per site from a few samples per condition, but the
+sensitivity of each significant site to it can be checked: the per-site paired single model (or any model
 of \code{\link[=method_limma]{method_limma()}} selected through \code{...}) is refitted on \code{site - beta * protein} for each
-value of \code{beta}, and a call is reported as robust when it stays significant for all of them.
+value of \code{beta}, and a significant site is reported as robust when it stays significant for all of them.
 The protein change of each site is recovered from the two extreme fits.
 }
 \examples{

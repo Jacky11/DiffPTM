@@ -47,7 +47,7 @@ true_log2fc).
 \description{
 Generates a \code{ptm_experiment} for benchmarking the DPA / DPU methods. Each PTM feature
 belongs to one protein; its log2 intensity is the protein log2 intensity plus an offset
-plus a site-specific usage effect, so the four classical situations are covered with
+plus a site-specific usage effect, so the four usual situations are covered with
 known labels:
 }
 \details{

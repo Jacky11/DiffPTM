@@ -2,7 +2,7 @@
 % Please edit documentation in R/usage_summary.R
 \name{usage_summary}
 \alias{usage_summary}
-\title{Flags on usage (DPU) calls and summary per protein}
+\title{Flags on significant usage (DPU) sites and summary per protein}
 \usage{
 usage_summary(x, res, contrasts, fdr = 0.05, protein_change = 1)
 }
@@ -13,9 +13,9 @@ usage_summary(x, res, contrasts, fdr = 0.05, protein_change = 1)
 
 \item{contrasts}{contrasts used for \code{res}, see \code{\link[=make_contrasts]{make_contrasts()}}.}
 
-\item{fdr}{adjusted p-value threshold of a call.}
+\item{fdr}{adjusted p-value threshold of significance.}
 
-\item{protein_change}{absolute protein log2 fold change above which a call is flagged as
+\item{protein_change}{absolute protein log2 fold change above which a significant site is flagged as
 depending on the unit protein coefficient (default 1, a two-fold change).}
 }
 \value{
@@ -24,26 +24,26 @@ a list with three data frames: \code{sites} (one row per tested site, contrast a
 \code{simes_pvalue} and \code{protein_adj_pvalue}) and \code{counts} (one row per contrast and method).
 }
 \description{
-A usage call is conditional on things that the p-value does not show. This function adds them
-to the usage results, so that they can be reported with every call:
+A significant usage site is conditional on things that the p-value does not show. This function adds them
+to the usage results, so that they can be reported with every significant site:
 \itemize{
 \item the \strong{protein change} of the site (\code{protein_log2FC}, on the samples with both values). The
-usage test assumes that a site follows its protein one to one; a call on a site whose protein
+usage test assumes that a site follows its protein one to one; a significant site on a site whose protein
 changes a lot (\code{large_protein_change}) depends most on this assumption (see
 \code{\link[=usage_beta_check]{usage_beta_check()}});
 \item the \strong{replication} behind the test: complete site-protein pairs per group and, for
 experiments with several TMT mixtures, the number of mixtures in which the site has complete
 pairs. A site quantified in a single mixture (\code{single_mixture}) is tested without replication
-of the mixture: its calls are exploratory and are best reported separately from the sites
-replicated across mixtures. \code{counts} gives, per contrast, the calls of the two classes and
-the calls on the replicated sites when the Benjamini-Hochberg adjustment is recomputed over
+of the mixture: its significant sites are exploratory and are best reported separately from the sites
+replicated across mixtures. \code{counts} gives, per contrast, the significant sites of the two classes and
+the significant sites on the replicated sites when the Benjamini-Hochberg adjustment is recomputed over
 these sites only (\code{significant_replicated_readjusted});
 A test with fewer than three complete pairs in a group (\code{few_pairs}) estimates the site's
 variance from very few values; with two samples per condition, every test is in this case;
-\item the \strong{protein} of each call. The unit of inference of the usage test is the site: the FDR
+\item the \strong{protein} of each significant site. The unit of inference of the usage test is the site: the FDR
 applies to the list of sites of a contrast, not to the proteins that carry them, nor to
 pathways or kinases. Sites of the same protein are not independent findings: the \code{proteins}
-table gives, per protein and contrast, the sites tested and called, and a protein-level
+table gives, per protein and contrast, the sites tested and significant, and a protein-level
 screening test of "at least one site of this protein changes in usage": the Simes
 combination of the p-values of its sites (\code{simes_pvalue}), adjusted over the proteins of the
 contrast by Benjamini-Hochberg (\code{protein_adj_pvalue}). Use it for statements about proteins;
