@@ -80,6 +80,6 @@ test_that("simulate_ptm_features accepts per-site rho and a protein coefficient 
   expect_equal(dim(s3$ptm_features), dim(s1$ptm_features))
   expect_error(simulate_ptm_features(n_rep = 3, rho = c(0.1, 0.2), n_proteins = 100, n_sites = 60), "rho")
   s4 <- simulate_ptm_features(n_rep = 3, rho = 0.5, seed = 1, n_proteins = 100, n_sites = 60, beta = 0.5)
-  expect_false("compensated" %in% s4$truth$class)   # a compensated site no longer cancels its protein exactly
+  expect_false("compensated" %in% s4$truth$class)   # with beta != 1, a compensated site does not cancel its protein exactly
   expect_equal(s4$params$beta, 0.5)
 })

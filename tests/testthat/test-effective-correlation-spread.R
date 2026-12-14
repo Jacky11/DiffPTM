@@ -11,6 +11,8 @@ test_that("effective_correlation_spread describes the spread of the per-site eff
   expect_equal(s$median, stats::median(sp$sites$effective_correlation))
   expect_equal(s$median, pairing_advice(x)$effective_correlation, tolerance = 1e-8)
   expect_true(s$q25 <= s$median && s$median <= s$q75)
+  expect_true(s$median_lower <= s$median && s$median <= s$median_upper && s$median_upper - s$median_lower < 0.3)
+  expect_true(s$threshold_corrected_df <= s$threshold + 1e-12)
   expect_true(s$sd_true <= s$sd_estimates)
   expect_true(s$share_above_threshold >= 0 && s$share_above_threshold <= 1)
   expect_true(s$share_below_zero >= 0 && s$share_below_zero <= 1)

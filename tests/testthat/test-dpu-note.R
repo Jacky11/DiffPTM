@@ -1,0 +1,11 @@
+test_that("dpu_diagnostics() returns a note column, empty unless the consensus model is suggested near the threshold", {
+  sim <- simulate_ptm_features(n_rep = 2, n_proteins = 300, n_sites = 250, seed = 3)
+  x <- match_ptm_to_protein(filter_min_observed(sim_to_experiment(sim), min_n = 2), "id")
+  d <- dpu_diagnostics(x, min_pairs = 4)
+  expect_true("note" %in% names(d))
+  expect_true(is.character(d$note))
+  if (d$recommended == "fixed") expect_identical(d$note, "")
+  d2 <- dpu_diagnostics(x, min_pairs = 4, max_log_sd_ratio_sd = d$log_sd_ratio_sd + 0.05, max_log_var_ratio = 10)
+  expect_identical(d2$recommended, "random")
+  expect_match(d2$note, "sensitivity analysis")
+})

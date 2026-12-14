@@ -26,17 +26,30 @@ test_that("pairing_advice reproduces the thresholds of the article and words the
   expect_equal(a$variance_ratio, 2.9); expect_equal(a$unpaired_df_overstatement, 2 * (1 + 2.9^2) / (1 + 2.9)^2)   # 1.24: the pooled variance has 6.5 degrees of freedom, not 8
   expect_identical(a$pairing, "neutral")
   d$prior_df_per_site <- 0; b <- pairing_advice(NULL, d)
-  expect_match(b$advice, "depends on the aim"); expect_match(b$advice, "about twice its nominal FDR")
-  d5 <- d; d5$replicates_per_group <- 5; expect_match(pairing_advice(NULL, d5)$advice, "remains the suggested analysis")
+  expect_match(b$advice, "fourth replicate"); expect_match(b$advice, "none_corrected"); expect_match(b$advice, "candidates to validate")
+  expect_true(is.na(b$effective_correlation_lower))                     # no interval without the data
+  d5 <- d; d5$replicates_per_group <- 5; expect_match(pairing_advice(NULL, d5)$advice, "trade-off between calibration and power")
   expect_equal(round(b$pairing_threshold, 2), 0.66); expect_identical(b$pairing, "costs power")   # without moderation
   d$prior_df_per_site <- Inf; expect_equal(pairing_advice(NULL, d)$pairing_threshold, 0)
   expect_identical(pairing_advice(NULL, d)$pairing, "gains power")
   d$rho_obs_median <- -0.2; expect_identical(pairing_advice(NULL, d)$pairing, "needed")
+  # notes that do not change the suggestion: a median near the corrected threshold, a median near zero
+  nc <- data.frame(rho_obs_median = 0.12, log_var_ratio_median = log(6), replicates_per_group = 5, prior_df_per_site = 4)
+  an <- pairing_advice(NULL, nc); expect_identical(an$pairing, "costs power")
+  expect_lt(abs(an$effective_correlation - an$pairing_threshold_corrected_df), 0.05); expect_match(an$advice, "within 0.05 of the second threshold")
+  expect_match(pairing_advice(NULL, data.frame(rho_obs_median = 0.02, log_var_ratio_median = log(9), replicates_per_group = 4, prior_df_per_site = 4))$advice,
+               "A median near zero.*usage_beta_check")
+  expect_false(grepl("median near zero", pairing_advice(NULL, nc)$advice))
   two <- data.frame(rho_obs_median = 0.03, log_var_ratio_median = log(9.2), replicates_per_group = 2, prior_df_per_site = 2)
-  expect_match(pairing_advice(NULL, two)$advice, "exploratory")
+  expect_match(pairing_advice(NULL, two)$advice, "fewer than three complete pairs.*candidates to validate")
   sim <- simulate_ptm_features(n_rep = 3, n_proteins = 300, n_sites = 200, seed = 1)
   x <- match_ptm_to_protein(filter_min_observed(sim_to_experiment(sim), min_n = 2), "id")
-  expect_s3_class(pairing_advice(x), "data.frame")
+  pa <- pairing_advice(x); expect_s3_class(pa, "data.frame")
+  expect_true(pa$effective_correlation_lower <= pa$effective_correlation && pa$effective_correlation <= pa$effective_correlation_upper)
+  expect_match(pa$advice, "95 % interval of this median")
+  set.seed(5); before <- stats::runif(1); set.seed(5); invisible(pairing_advice(x)); expect_equal(stats::runif(1), before)   # random stream unchanged
+  expect_identical(pairing_advice(x)[, c("effective_correlation_lower", "effective_correlation_upper")], pa[, c("effective_correlation_lower", "effective_correlation_upper")])
+  expect_true(all(nzchar(describe_columns(c("effective_correlation_lower", "effective_correlation_upper")))))
 })
 
 test_that("site_protein_correlation() returns the per-site quantities of the article", {
